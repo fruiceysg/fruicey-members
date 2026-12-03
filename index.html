@@ -4411,6 +4411,16 @@ function queueImagesIn(screenId){
   _imgQueue.push.apply(_imgQueue, hid);
   _runImgQueue();
 }
+// For a local image like sc1.jpg, return its Chinese/Japanese variant (sc1-zh.jpg / sc1-ja.jpg)
+// when a translated language is active; null for English or external/inline images.
+function _langImgSrc(src){
+  var L = window.__lang;
+  if(L !== 'zh' && L !== 'ja') return null;
+  if(/^(https?:)?\/\//i.test(src) || src.indexOf('data:') === 0) return null;   // external / inline
+  var m = src.match(/^(.*?)(?:-(?:zh|ja))?(\.jpg)(\?.*)?$/i);                    // strip any existing -zh/-ja
+  if(!m) return null;                                                           // only .jpg files
+  return m[1] + '-' + L + m[2] + (m[3] || '');
+}
 function _runImgQueue(){
   while(_imgQueueActive < IMG_QUEUE_MAX){
     var im = _imgQueue.shift();
@@ -4418,18 +4428,35 @@ function _runImgQueue(){
     if(!im.isConnected || im.dataset.qsrc === undefined) continue;   // skip stale entries
     _imgQueueActive++;
     (function(im){
+      var english = im.dataset.qsrc;
+      var vis = im.offsetParent !== null;                            // only visible images drive the pill
+      if(vis && window._imgLoadStart) window._imgLoadStart();
       var prevOnload = im.onload, prevOnerror = im.onerror;
       var next = function(ev){
         if(typeof prevOnload === 'function' && ev && ev.type === 'load') try{ prevOnload.call(im, ev); }catch(e){}
         if(typeof prevOnerror === 'function' && ev && ev.type === 'error') try{ prevOnerror.call(im, ev); }catch(e){}
         im.dataset.qdone = '1';
         delete im.dataset.qsrc;
+        if(vis && window._imgLoadSettle) window._imgLoadSettle();
         _imgQueueActive--;
         _runImgQueue();
       };
-      im.addEventListener('load',  next, {once:true});
-      im.addEventListener('error', next, {once:true});
-      im.src = im.dataset.qsrc;
+      var attach = function(src){
+        im.addEventListener('load',  next, {once:true});
+        im.addEventListener('error', next, {once:true});
+        im.src = src;
+      };
+      var translated = _langImgSrc(english);
+      if(translated){
+        // Test the translated file first (like the main image swap). Use it if it exists,
+        // otherwise fall back to English — so a missing -zh/-ja file never hides the image.
+        var pre = new Image();
+        pre.onload  = function(){ attach(translated); };
+        pre.onerror = function(){ attach(english); };
+        pre.src = translated;
+      } else {
+        attach(english);
+      }
     })(im);
   }
 }
@@ -10064,6 +10091,8 @@ document.addEventListener('DOMContentLoaded', function(){
     }
   }
   window.applyImgLang=applyImgLang;
+  // Let the dynamic image queue (subscriptions etc.) drive the same "Loading images…" pill.
+  window._imgLoadStart=_llStart; window._imgLoadSettle=_llSettle;
 
   window.onLangChange=function(fn){ (window.__i18nHooks=window.__i18nHooks||[]).push(fn); };
   window.setLang=function(lang){

@@ -4099,6 +4099,18 @@ const TOTAL_STAMPS = 9;
 let currentUser   = null;
 let authToken     = '';   // session token from login; sent on requests (backend enforces later)
 let stockStatus   = {};
+// Today's date in Singapore (UTC+8), YYYY-MM-DD. Date.now() is UTC epoch, so correct on any device.
+function todaySGT(){ return new Date(Date.now() + 8*3600*1000).toISOString().slice(0,10); }
+// Effective availability from a stock doc. An "out today" item auto-returns the next day — once its
+// stamped date is no longer today it reads as in-stock again, so no scheduled job is needed.
+function _effAvail(d){
+  if(!d) return true;
+  if(d.available === false){
+    if(d.mode === 'today' && d.oosDate && d.oosDate !== todaySGT()) return true;  // expired -> available
+    return false;                                                                 // still out
+  }
+  return true;
+}
 const PREORDER_IDS = new Set(['np07','np08','lp04','lp05']); // Calcium Ca, Magnesium Mg, Oral, Cardio
 let stampMember   = null;
 let cart          = [];
@@ -5488,7 +5500,7 @@ function fetchStock(throwOnError){
   if(!window.fdb) return Promise.resolve();
   // One-time read from Firestore (the live listener below keeps stock updated continuously).
   return fdb.collection('stock').get().then(function(snap){
-    const next = {}; snap.forEach(function(d){ next[d.id] = d.data().available !== false; });
+    const next = {}; snap.forEach(function(d){ next[d.id] = _effAvail(d.data()); });
     const changed = JSON.stringify(next) !== JSON.stringify(stockStatus);
     stockStatus = next;
     if(changed && currentScreen === 'menu') renderProducts();
@@ -5500,7 +5512,7 @@ function startStockPoll(){
   if(!window.fdb || __stockUnsub) return;
   // Live listener — stock changes from the POS push here instantly (no polling, no lost-response gaps).
   __stockUnsub = fdb.collection('stock').onSnapshot(function(snap){
-    const next = {}; snap.forEach(function(d){ next[d.id] = d.data().available !== false; });
+    const next = {}; snap.forEach(function(d){ next[d.id] = _effAvail(d.data()); });
     const changed = JSON.stringify(next) !== JSON.stringify(stockStatus);
     stockStatus = next;
     if(changed && currentScreen === 'menu') renderProducts();

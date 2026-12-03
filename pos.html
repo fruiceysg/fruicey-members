@@ -1360,10 +1360,34 @@ const ONLINE_PLATFORMS = ['GrabFood','FoodPanda','Corporate'];
 // and Custom Juice (ju00) DO earn stamps like normal menu items.
 const NO_STAMP_IDS = ['juCF']; // fruitbox- ids are excluded via prefix check below
 let stockStatus = {};
+let stockMode   = {};   // per product, current out-of-stock kind: 'today' | 'indef' | null (in stock)
 // Stock toggles not yet confirmed by the backend — kept & retried so the POS and the online
-// store can't silently disagree after a dropped connection.
+// store can't silently disagree after a dropped connection. Values are the chosen mode token.
 let _stockPending = {};
 let _stockRetryTimer = null;
+
+// Today's date in Singapore (UTC+8), YYYY-MM-DD. Date.now() is UTC epoch, so this is correct
+// whatever the device timezone is set to.
+function todaySGT(){ return new Date(Date.now() + 8*3600*1000).toISOString().slice(0,10); }
+// Effective availability from a Firestore stock doc. An "out today" item auto-returns the next
+// day: once its stamped date is no longer today it reads as in-stock again — no scheduled job.
+function _effAvail(d){
+  if(!d) return true;
+  if(d.available === false){
+    if(d.mode === 'today' && d.oosDate && d.oosDate !== todaySGT()) return true;  // expired -> back in stock
+    return false;                                                                 // still out (today, or indefinite)
+  }
+  return true;                                                                    // available:true, or field unset
+}
+// Build one small stock-control button.
+function _mkStockBtn(text, pid, mode, color, bg){
+  const b = document.createElement('button');
+  b.className = 'stock-toggle-btn';
+  b.dataset.pid = pid; b.dataset.mode = mode;
+  b.textContent = text;
+  b.style.cssText = 'flex:1;padding:4px 2px;border-radius:5px;cursor:pointer;font-size:9.5px;font-weight:700;font-family:var(--font);border:1px solid '+color+';background:'+bg+';color:'+color;
+  return b;
+}
 const PREORDER_IDS = new Set(['np07','np08']); // Calcium Ca, Magnesium Mg // id -> true/false
 
 // ── HELPER: Batch-update juice image IDs ──────────────────────────────────────
@@ -3180,20 +3204,27 @@ function renderProducts(){
     card.appendChild(body);
     wrap.appendChild(card);
 
-    // Stock toggle OUTSIDE card (won't be clipped)
-    const stockBtn = document.createElement('button');
-    stockBtn.className = 'stock-toggle-btn';
-    stockBtn.dataset.pid = p.id;
-    stockBtn.dataset.toggle = isAvailable ? 'false' : 'true';
-    stockBtn.textContent = isAvailable ? 'Mark Out of Stock' : '✓ Mark Available';
-    stockBtn.style.cssText = 'width:100%;padding:4px;border-radius:5px;cursor:pointer;font-size:10px;font-weight:600;font-family:var(--font);border:1px solid ' + (isAvailable?'#e0e0e0':'#e74c3c') + ';background:' + (isAvailable?'#fafafa':'#fff0f0') + ';color:' + (isAvailable?'#aaa':'#e74c3c');
+    // Stock controls OUTSIDE card (won't be clipped)
+    const stockWrap = document.createElement('div');
+    stockWrap.style.cssText = 'display:flex;gap:4px;width:100%';
     if(p.id in _stockPending){   // change not yet saved to the backend
-      stockBtn.textContent = '\u21BB Not synced — retrying';
-      stockBtn.style.border = '1px solid #e67e22';
-      stockBtn.style.background = '#fff6ec';
-      stockBtn.style.color = '#e67e22';
+      const b = document.createElement('div');
+      b.textContent = '\u21BB Not synced \u2014 retrying';
+      b.style.cssText = 'width:100%;padding:4px;border-radius:5px;font-size:10px;font-weight:600;text-align:center;font-family:var(--font);border:1px solid #e67e22;background:#fff6ec;color:#e67e22';
+      stockWrap.appendChild(b);
+    } else if(isAvailable){
+      stockWrap.appendChild(_mkStockBtn('Out: Today', p.id, 'today', '#e67e22', '#fff7ef'));
+      stockWrap.appendChild(_mkStockBtn('Out: Indef', p.id, 'indef', '#c0392b', '#fdecea'));
+    } else {
+      const mode = stockMode[p.id] || 'indef';
+      const lbl = document.createElement('div');
+      lbl.textContent = (mode === 'today') ? 'Out today' : 'Out \u00B7 indef';
+      lbl.style.cssText = 'flex:0 0 auto;padding:0 4px;font-size:9px;font-weight:700;color:#e74c3c;display:flex;align-items:center;white-space:nowrap';
+      const ba = _mkStockBtn('\u2713 Available', p.id, 'in', '#216e4e', '#eafaf1');
+      ba.style.flex = '1';
+      stockWrap.appendChild(lbl); stockWrap.appendChild(ba);
     }
-    wrap.appendChild(stockBtn);
+    wrap.appendChild(stockWrap);
 
     grid.appendChild(wrap);
   });
@@ -3264,12 +3295,10 @@ document.addEventListener('click', async function(e){
     currentCat = decodeURIComponent(catTab.dataset.cat);
     renderCats(); renderProducts(); return;
   }
-  // Stock toggle
+  // Stock toggle — dataset.mode is 'in' | 'today' | 'indef'
   const stockBtn = e.target.closest('.stock-toggle-btn');
   if(stockBtn && stockBtn.dataset.pid){
-    const pid = stockBtn.dataset.pid;
-    const available = stockBtn.dataset.toggle === 'true';
-    toggleStock(pid, available);
+    toggleStock(stockBtn.dataset.pid, stockBtn.dataset.mode || 'in');
     return;
   }
 
@@ -4678,19 +4707,30 @@ async function loadStock(){
   if(__posStockUnsub){ renderProducts(); return; }   // live listener already running
   // Live listener on Firestore — shared truth with the customer app; updates instantly, works offline.
   __posStockUnsub = fdb.collection('stock').onSnapshot(function(snap){
-    stockStatus = {};
-    snap.forEach(function(d){ stockStatus[d.id] = (d.data().available === true); });
+    stockStatus = {}; stockMode = {};
+    snap.forEach(function(d){
+      const data = d.data();
+      const avail = _effAvail(data);
+      stockStatus[d.id] = avail;
+      stockMode[d.id]   = avail ? null : (data.mode || 'indef');   // label only while actually out
+    });
     renderProducts();
   }, function(e){ console.log('Stock listener error', e); });
 }
 
-async function toggleStock(pid, available){
-  stockStatus[pid] = available;      // optimistic: flip the POS screen now
-  _stockPending[pid] = available;    // mark unsynced until the Sheet fallback confirms
+// mode: 'in' (available) | 'today' (out, auto-returns tomorrow) | 'indef' (out until re-stocked)
+async function toggleStock(pid, mode){
+  const avail = (mode === 'in');
+  stockStatus[pid] = avail;                               // optimistic: flip the POS screen now
+  stockMode[pid]   = avail ? null : mode;
+  _stockPending[pid] = mode;                              // keep the chosen mode until confirmed
   renderProducts();
   // Firestore — the live path the customer app listens to (queues offline, syncs on reconnect)
-  try{ await fdb.collection('stock').doc(String(pid)).set({ available: available, updatedAt: new Date().toISOString() }, {merge:true}); }catch(e){}
-  // Google Sheet — unchanged fallback + retry safety net, keeps the old system in sync
+  const payload = avail
+    ? { available:true,  mode:null,     oosDate:null,       updatedAt:new Date().toISOString() }
+    : { available:false, mode:mode, oosDate:(mode==='today'?todaySGT():null), updatedAt:new Date().toISOString() };
+  try{ await fdb.collection('stock').doc(String(pid)).set(payload, {merge:true}); }catch(e){}
+  // Google Sheet — fallback + retry safety net, keeps the old system in sync
   flushStockPending(pid, false);
 }
 // Push pending stock change(s) to the backend. On success the item is confirmed and cleared;
@@ -4699,12 +4739,15 @@ async function flushStockPending(onlyPid, silent){
   const ids = onlyPid ? [onlyPid] : Object.keys(_stockPending);
   for(const pid of ids){
     if(!(pid in _stockPending)) continue;
-    const want = _stockPending[pid];
+    const want = _stockPending[pid];   // mode token: 'in' | 'today' | 'indef'
     try{
-      const res = await apiPost({action:'updateStock', id:pid, available:want});
+      const res = await apiPost({action:'updateStock', id:pid, available:(want==='in'), mode:want});
       if(res && res.error){ throw new Error(res.error); }
       if(_stockPending[pid] === want){ delete _stockPending[pid]; }   // confirmed saved
-      showToast((want ? 'Back in stock' : 'Marked out of stock') + ': ' + (PRODUCT_MAP[pid]||{name:pid}).name);
+      const nm = (PRODUCT_MAP[pid]||{name:pid}).name;
+      showToast((want==='in' ? 'Back in stock: '+nm
+                 : want==='today' ? 'Out of stock today (returns tomorrow): '+nm
+                 : 'Out of stock: '+nm));
     }catch(e){
       if(!silent) showToast('Stock change not saved — will retry automatically');
     }
@@ -4736,8 +4779,8 @@ document.getElementById('product-grid').addEventListener('dblclick', async funct
   if(!pid) return;
   const isAvail = stockStatus[pid] !== false;
   if(isAvail){
-    if(await uiConfirm('Mark "'+(PRODUCT_MAP[pid]||{name:pid}).name+'" as out of stock?')){
-      toggleStock(pid, false);
+    if(await uiConfirm('Mark "'+(PRODUCT_MAP[pid]||{name:pid}).name+'" out of stock for TODAY? (auto-returns tomorrow)')){
+      toggleStock(pid, 'today');
     }
   }
 });

@@ -649,6 +649,14 @@ body:has(#scr-menu.active) .swipe-hint{display:block}
 @keyframes swipeHintBlink{0%,100%{opacity:.04}50%{opacity:.5}}
 @media (prefers-reduced-motion:reduce){.swipe-hint{animation:none;opacity:.3}}
 @media (min-width:900px){.swipe-hint{display:none!important}}
+/* Language-switch image loading pill (shown only if visible images are still loading) */
+#lang-loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3000;display:none;
+  align-items:center;gap:10px;background:rgba(28,77,58,.95);color:#fff;padding:12px 18px;border-radius:12px;
+  font-size:14px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+#lang-loading.show{display:flex}
+.ll-spin{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;
+  animation:llspin .7s linear infinite;flex:0 0 auto}
+@keyframes llspin{to{transform:rotate(360deg)}}
 .menu-promo-banner{font-family:var(--font);text-align:center;background:var(--green);color:#fff;padding:9px 16px;font-size:15px;line-height:1.25;letter-spacing:.3px}
 .topup-banner{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;-webkit-tap-highlight-color:transparent}
 .topup-banner b{font-weight:400;text-decoration:underline;text-underline-offset:2px}
@@ -1562,6 +1570,9 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
      screen transform can't make them scroll). Shown only while the Menu screen is active. -->
 <div id="swipe-hint-left"  class="swipe-hint swipe-hint-left notranslate"  aria-hidden="true"><i class="ti ti-chevron-left"></i></div>
 <div id="swipe-hint-right" class="swipe-hint swipe-hint-right notranslate" aria-hidden="true"><i class="ti ti-chevron-right"></i></div>
+
+<!-- Shown briefly while translated images load after a language switch -->
+<div id="lang-loading" class="notranslate" aria-hidden="true"><span class="ll-spin"></span><span id="lang-loading-txt">Loading images…</span></div>
 
 <!-- ═══ HOME ═══ -->
 <div class="screen" id="scr-home">
@@ -10012,6 +10023,19 @@ document.addEventListener('DOMContentLoaded', function(){
   // Preloaded first, so there's no flicker and no broken image when a translated file
   // hasn't been uploaded yet — you can upload the -ja files gradually.
   function _imgEnglishBase(src){ var m=src.match(/^(.*?)(?:-(?:zh|ja))?(\.jpg)(\?.*)?$/i); return m ? (m[1]+m[2]) : src; }
+
+  // "Loading…" pill shown only while VISIBLE translated images are still loading, and only if that
+  // takes longer than a short grace period — so it never flashes on fast or already-cached images.
+  var _imgPending=0, _llTimer=null;
+  function _llText(){ return window.__lang==='zh'?'图片加载中…'
+                            : window.__lang==='ja'?'画像を読み込み中…'
+                            : 'Loading images…'; }
+  function _llShow(){ var el=document.getElementById('lang-loading'); if(!el) return;
+    var t=document.getElementById('lang-loading-txt'); if(t) t.textContent=_llText(); el.classList.add('show'); }
+  function _llHide(){ var el=document.getElementById('lang-loading'); if(el) el.classList.remove('show'); }
+  function _llStart(){ _imgPending++; if(!_llTimer){ _llTimer=setTimeout(function(){ _llTimer=null; if(_imgPending>0) _llShow(); }, 200); } }
+  function _llSettle(){ _imgPending=Math.max(0,_imgPending-1); if(_imgPending===0){ if(_llTimer){ clearTimeout(_llTimer); _llTimer=null; } _llHide(); } }
+
   function applyImgLang(lang){
     var imgs=document.getElementsByTagName('img');
     for(var i=0;i<imgs.length;i++){
@@ -10023,8 +10047,17 @@ document.addEventListener('DOMContentLoaded', function(){
       }
       var base=im.__i18nBase;
       if(lang==='zh' || lang==='ja'){
-        // Preload the translated file; only swap in if it actually loads (file exists).
-        (function(el,translated,lg){ var pre=new Image(); pre.onload=function(){ if(window.__lang===lg && el.getAttribute('src')!==translated) el.setAttribute('src',translated); }; pre.src=translated; })(im, base.replace(/(\.jpg)$/i,'-'+lang+'$1'), lang);
+        // Preload the translated file; only swap in if it actually loads (file exists). Visible
+        // images drive the loading pill; hidden ones (other screens) preload quietly.
+        (function(el,translated,lg){
+          var vis = el.offsetParent !== null;
+          if(vis) _llStart();
+          var done=false, settle=function(){ if(done) return; done=true; if(vis) _llSettle(); };
+          var pre=new Image();
+          pre.onload=function(){ if(window.__lang===lg && el.getAttribute('src')!==translated) el.setAttribute('src',translated); settle(); };
+          pre.onerror=settle;
+          pre.src=translated;
+        })(im, base.replace(/(\.jpg)$/i,'-'+lang+'$1'), lang);
       } else {
         if(im.getAttribute('src')!==base) im.setAttribute('src',base);   // English
       }

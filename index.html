@@ -7522,8 +7522,25 @@ function cleanCollect(s){
 }
 
 // ── REWARDS (stamp card embedded) ────────────────────────────
+// Safety net: if a won prize failed to save earlier (e.g. an expired session at the moment of the
+// spin), re-save it automatically the next time Rewards opens. Idempotent via spinId, so it never
+// double-awards; the stamp card is only reset on a successful save, so nothing is ever lost.
+async function flushPendingPrize(){
+  if(!currentUser) return;
+  let m=null; try{ m=JSON.parse(localStorage.getItem('fruicey_pending_prize')||'null'); }catch(e){}
+  if(!m || !m.spinId || np(m.phone)!==np(currentUser.phone)) return;
+  try{
+    const res=await apiPost({action:'saveSpinResult',phone:np(m.phone),spinResult:m.prize,spinId:m.spinId});
+    if(res && (res.success || res.error==='no_spin_available' || res.error==='not_found')){
+      try{ localStorage.removeItem('fruicey_pending_prize'); }catch(e){}
+      if(res && res.success) showToast('Your prize has been saved to your Pot of Gold.');
+    }
+  }catch(e){ /* leave the marker in place — it retries next time Rewards opens */ }
+}
+
 async function loadRewards(){
   if(!currentUser) return;
+  flushPendingPrize();   // recover any prize that didn't save last time
   document.getElementById('rewards-card').style.display='none';
   document.getElementById('rewards-signup').style.display='none';
   document.getElementById('rewards-loader').style.display='block';
@@ -8127,6 +8144,9 @@ let pendingMiniSpin=null;
 async function autoSaveMiniPrize(seg, attempt){
   if(!currentUser) return;
   if(!pendingMiniSpin || pendingMiniSpin.segment!==seg) pendingMiniSpin={segment:seg, saved:false, spinId:'sp_'+Date.now()+'_'+Math.floor(Math.random()*1e6)};
+  // Persist a recovery marker so the prize is never lost if the save fails and the app is closed —
+  // flushPendingPrize() re-saves it (idempotently) next time Rewards opens.
+  try{ localStorage.setItem('fruicey_pending_prize', JSON.stringify({phone:np(currentUser.phone), prize:seg.name, spinId:pendingMiniSpin.spinId})); }catch(e){}
   if(pendingMiniSpin.saved) return;
   attempt = attempt || 1;
   try{
@@ -8142,6 +8162,7 @@ async function autoSaveMiniPrize(seg, attempt){
     }
     if(res&&res.success){
       pendingMiniSpin.saved=true;
+      try{ localStorage.removeItem('fruicey_pending_prize'); }catch(e){}
       const updated=await apiGet({action:'getStampCard',phone:np(currentUser.phone)});
       if(updated&&updated.member) stampMember=updated.member;   // stamps now carried over, prize logged to ledger
       return;
@@ -8164,7 +8185,7 @@ async function onMiniWheelDone(){
     await autoSaveMiniPrize(pendingMiniSpin.segment);
     if(pendingMiniSpin && !pendingMiniSpin.saved){
       if(doneBtn){ doneBtn.disabled=false; doneBtn.textContent='Retry — save my prize'; }
-      showToast('Couldn\u2019t save your prize. Please try again.');
+      showToast('Couldn\u2019t save just now \u2014 your stamp card is safe. We\u2019ll save your prize automatically next time you open Rewards.');
       return;
     }
   }

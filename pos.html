@@ -1381,12 +1381,20 @@ function _effAvail(d){
   return true;                                                                    // available:true, or field unset
 }
 // Build one small stock-control button.
-function _mkStockBtn(text, pid, mode, color, bg){
+// One segment of the stock traffic-light switch. The active (current) state is filled with its
+// colour; inactive states are greyed so only the live status carries colour.
+function _mkSeg(text, pid, mode, active){
   const b = document.createElement('button');
   b.className = 'stock-toggle-btn';
   b.dataset.pid = pid; b.dataset.mode = mode;
   b.textContent = text;
-  b.style.cssText = 'flex:1;padding:4px 2px;border-radius:5px;cursor:pointer;font-size:9.5px;font-weight:700;font-family:var(--font);border:1px solid '+color+';background:'+bg+';color:'+color;
+  let css = 'flex:1;padding:4px 1px;border-radius:5px;cursor:pointer;font-size:8.5px;font-weight:700;'
+          + 'font-family:var(--font);white-space:nowrap;letter-spacing:-.2px;';
+  if(!active)              css += 'border:1px solid #e2e2e2;background:#f4f4f4;color:#9a9a9a';
+  else if(mode === 'in')   css += 'border:1px solid #2e9e6a;background:#2e9e6a;color:#fff';
+  else if(mode === 'today')css += 'border:1px solid #e0ad1f;background:#f4c430;color:#6b4e00';
+  else                     css += 'border:1px solid #c0392b;background:#c0392b;color:#fff';
+  b.style.cssText = css;
   return b;
 }
 const PREORDER_IDS = new Set(['np07','np08']); // Calcium Ca, Magnesium Mg // id -> true/false
@@ -3242,17 +3250,13 @@ function renderProducts(){
       b.textContent = '\u21BB Not synced \u2014 retrying';
       b.style.cssText = 'width:100%;padding:4px;border-radius:5px;font-size:10px;font-weight:600;text-align:center;font-family:var(--font);border:1px solid #e67e22;background:#fff6ec;color:#e67e22';
       stockWrap.appendChild(b);
-    } else if(isAvailable){
-      stockWrap.appendChild(_mkStockBtn('Out: Today', p.id, 'today', '#e67e22', '#fff7ef'));
-      stockWrap.appendChild(_mkStockBtn('Out: Indef', p.id, 'indef', '#c0392b', '#fdecea'));
     } else {
-      const mode = stockMode[p.id] || 'indef';
-      const lbl = document.createElement('div');
-      lbl.textContent = (mode === 'today') ? 'Out today' : 'Out \u00B7 indef';
-      lbl.style.cssText = 'flex:0 0 auto;padding:0 4px;font-size:9px;font-weight:700;color:#e74c3c;display:flex;align-items:center;white-space:nowrap';
-      const ba = _mkStockBtn('\u2713 Available', p.id, 'in', '#216e4e', '#eafaf1');
-      ba.style.flex = '1';
-      stockWrap.appendChild(lbl); stockWrap.appendChild(ba);
+      // Traffic-light status switch: the LIT segment is the current state (green=available,
+      // yellow=out today, red=out indefinitely); the two greyed segments are the taps you can make.
+      const cur = isAvailable ? 'in' : (stockMode[p.id] || 'indef');
+      stockWrap.appendChild(_mkSeg('Available', p.id, 'in',    cur === 'in'));
+      stockWrap.appendChild(_mkSeg('Out today', p.id, 'today', cur === 'today'));
+      stockWrap.appendChild(_mkSeg('Out indef', p.id, 'indef', cur === 'indef'));
     }
     wrap.appendChild(stockWrap);
 

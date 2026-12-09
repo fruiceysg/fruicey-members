@@ -1577,6 +1577,9 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
 <!-- ═══ HOME ═══ -->
 <div class="screen" id="scr-home">
 
+  <!-- Main page heading for SEO + screen readers. Visually hidden (off-screen) so the design is unchanged. -->
+  <h1 class="notranslate" style="position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Fruicey &mdash; Freshly Pressed Juices, Smoothies &amp; Superfood Bowls in Bukit Timah, Singapore</h1>
+
   <!-- Sticky top bar: header + canopy stay pinned while scrolling -->
   <div class="home-topbar">
   <!-- Top site header: menu button + logo -->
@@ -2578,10 +2581,10 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
       <div id="delivery-fields" style="display:none;margin-bottom:12px">
         <div id="delivery-fee-info" class="del-fee" style="margin-bottom:8px"><span class="del-hint">Enter your postal code to calculate the delivery fee.</span></div>
         <div class="collect-sub">Delivery address <span class="req-star">*</span></div>
-        <input id="delivery-postal" class="del-input" inputmode="numeric" maxlength="6" placeholder="Postal code (6 digits) *" oninput="onDeliveryPostalInput()">
-        <input id="delivery-address" class="del-input" placeholder="Address (auto-filled — edit if needed) *">
-        <input id="delivery-unit" class="del-input" placeholder="Unit no. (e.g. #12-34) *">
-        <input id="delivery-phone" class="del-input" placeholder="Contact number *">
+        <input id="delivery-postal" aria-label="Postal code" class="del-input" inputmode="numeric" maxlength="6" placeholder="Postal code (6 digits) *" oninput="onDeliveryPostalInput()">
+        <input id="delivery-address" aria-label="Delivery address" class="del-input" placeholder="Address (auto-filled — edit if needed) *">
+        <input id="delivery-unit" aria-label="Unit number" class="del-input" placeholder="Unit no. (e.g. #12-34) *">
+        <input id="delivery-phone" aria-label="Contact number" class="del-input" placeholder="Contact number *">
         <div class="del-tnc">
           <div class="del-tnc-title">Delivery notes</div>
           <ul>
@@ -2595,7 +2598,7 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
         </div>
       </div>
       <div class="field">
-        <label>Other remarks (optional)</label>
+        <label for="order-notes">Other remarks (optional)</label>
         <textarea id="order-notes" rows="2" placeholder="" style="width:100%;padding:8px;border:1.5px solid #eee;border-radius:8px;font-family:var(--body);font-size:13px;resize:none"></textarea>
       </div>
       <div id="delivery-fee-row" class="total-row" style="display:none;font-weight:500;font-size:13px"><span>Delivery</span><span id="delivery-fee-val">$0.00</span></div>
@@ -3512,10 +3515,10 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
     <div class="modal-handle"></div>
     <div class="modal-title">Share your experience</div>
     <div style="font-size:12.5px;color:var(--text3);margin-bottom:12px">Tell us about your visit! Reviews appear once approved.</div>
-    <div class="field"><label>Your name</label><input type="text" id="rv-name" maxlength="40" placeholder="e.g. Sarah"></div>
-    <div class="field"><label>Your message</label><textarea id="rv-message" rows="4" maxlength="600" placeholder="" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #eee;border-radius:8px;font-family:var(--body);font-size:14px;resize:none"></textarea></div>
+    <div class="field"><label for="rv-name">Your name</label><input type="text" id="rv-name" maxlength="40" placeholder="e.g. Sarah"></div>
+    <div class="field"><label for="rv-message">Your message</label><textarea id="rv-message" rows="4" maxlength="600" placeholder="" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #eee;border-radius:8px;font-family:var(--body);font-size:14px;resize:none"></textarea></div>
     <div class="field">
-      <label>Add a photo (optional)</label>
+      <label for="rv-photo">Add a photo (optional)</label>
       <input type="file" id="rv-photo" accept="image/*" onchange="onReviewPhotoPick(event)" style="display:none">
       <button type="button" class="btn btn-secondary" onclick="document.getElementById('rv-photo').click()" style="width:100%"><i class="ti ti-photo-up"></i> Choose photo</button>
       <div id="rv-photo-preview" style="margin-top:8px;display:none"><img id="rv-photo-img" style="max-width:100%;max-height:180px;border-radius:10px;display:block"></div>
@@ -3537,8 +3540,8 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
 
     <div id="lpanel-login">
       <div class="modal-title">Welcome back</div>
-      <div class="field"><label>Phone number</label><input type="tel" id="l-phone" placeholder=""></div>
-      <div class="field"><label>Password</label><input type="password" id="l-pass" placeholder="Your password"></div>
+      <div class="field"><label for="l-phone">Phone number</label><input type="tel" id="l-phone" placeholder=""></div>
+      <div class="field"><label for="l-pass">Password</label><input type="password" id="l-pass" placeholder="Your password"></div>
       <div style="text-align:right;margin:-6px 0 2px"><a href="javascript:void(0)" onclick="showLoginTab('reset')" style="font-size:12.5px;color:var(--green);font-weight:600;text-decoration:none">Forgot password?</a></div>
       <div class="err" id="l-err"></div>
       <button class="btn btn-primary" id="login-btn" style="margin-top:8px">Log in</button>
@@ -3549,22 +3552,22 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
     <div id="lpanel-register" style="display:none">
       <div class="modal-title">Create account</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="field"><label>First name</label><input type="text" id="r-first" placeholder=""></div>
-        <div class="field"><label>Last name</label><input type="text" id="r-last" placeholder=""></div>
+        <div class="field"><label for="r-first">First name</label><input type="text" id="r-first" placeholder=""></div>
+        <div class="field"><label for="r-last">Last name</label><input type="text" id="r-last" placeholder=""></div>
       </div>
-      <div class="field"><label>Phone number</label><input type="tel" id="r-phone" placeholder=""><div class="field-hint">No country code needed</div></div>
+      <div class="field"><label for="r-phone">Phone number</label><input type="tel" id="r-phone" placeholder=""><div class="field-hint">No country code needed</div></div>
       <div class="field">
-        <label>Date of birth</label>
+        <label for="r-bday-day">Date of birth</label>
         <div style="display:flex;gap:8px;align-items:center">
-          <input type="number" id="r-bday-day" inputmode="numeric" min="1" max="31" placeholder="DD" style="width:70px;text-align:center" maxlength="2">
+          <input type="number" id="r-bday-day" aria-label="Day of birth" inputmode="numeric" min="1" max="31" placeholder="DD" style="width:70px;text-align:center" maxlength="2">
           <span style="font-size:20px;color:var(--text3);font-weight:700">/</span>
-          <input type="number" id="r-bday-month" inputmode="numeric" min="1" max="12" placeholder="MM" style="width:70px;text-align:center" maxlength="2">
+          <input type="number" id="r-bday-month" aria-label="Month of birth" inputmode="numeric" min="1" max="12" placeholder="MM" style="width:70px;text-align:center" maxlength="2">
         </div>
         <div class="field-hint">Day and month only</div>
       </div>
-      <div class="field"><label>Email</label><input type="email" id="r-email" placeholder=""></div>
-      <div class="field"><label>Password</label><input type="password" id="r-pass" placeholder="Min. 6 characters"></div>
-      <div class="field"><label>Confirm password</label><input type="password" id="r-pass2" placeholder="Repeat password"></div>
+      <div class="field"><label for="r-email">Email</label><input type="email" id="r-email" placeholder=""></div>
+      <div class="field"><label for="r-pass">Password</label><input type="password" id="r-pass" placeholder="Min. 6 characters"></div>
+      <div class="field"><label for="r-pass2">Confirm password</label><input type="password" id="r-pass2" placeholder="Repeat password"></div>
       <div class="err" id="r-err"></div>
       <button class="btn btn-primary" id="register-btn" style="margin-top:8px">Create account</button>
       <button class="btn btn-secondary" style="margin-top:8px" onclick="closeLogin()">Cancel</button>
@@ -3574,16 +3577,16 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
       <div class="modal-title">Reset password</div>
       <div id="reset-step1">
         <p style="font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 14px">Enter the email address on your account and we'll email you a reset code.</p>
-        <div class="field"><label>Email address</label><input type="email" id="rp-email" autocomplete="email" placeholder="you@example.com"></div>
+        <div class="field"><label for="rp-email">Email address</label><input type="email" id="rp-email" autocomplete="email" placeholder="you@example.com"></div>
         <div class="err" id="rp-err1"></div>
         <button class="btn btn-primary" id="rp-send-btn" style="margin-top:8px" onclick="doRequestReset()">Send code</button>
         <button class="btn btn-secondary" style="margin-top:8px" onclick="showLoginTab('login')">Back to log in</button>
       </div>
       <div id="reset-step2" style="display:none">
         <p style="font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 14px">If an account exists for that email, a reset code was sent to it. Enter the code and your new password below.</p>
-        <div class="field"><label>Reset code</label><input type="text" id="rp-code" inputmode="numeric" maxlength="6" placeholder="6-digit code"></div>
-        <div class="field"><label>New password</label><input type="password" id="rp-new" placeholder="Min. 6 characters"></div>
-        <div class="field"><label>Confirm password</label><input type="password" id="rp-new2" placeholder="Repeat password"></div>
+        <div class="field"><label for="rp-code">Reset code</label><input type="text" id="rp-code" inputmode="numeric" maxlength="6" placeholder="6-digit code"></div>
+        <div class="field"><label for="rp-new">New password</label><input type="password" id="rp-new" placeholder="Min. 6 characters"></div>
+        <div class="field"><label for="rp-new2">Confirm password</label><input type="password" id="rp-new2" placeholder="Repeat password"></div>
         <div class="err" id="rp-err2"></div>
         <button class="btn btn-primary" id="rp-reset-btn" style="margin-top:8px" onclick="doResetPassword()">Reset password</button>
         <button class="btn btn-secondary" style="margin-top:8px" onclick="showLoginTab('login')">Back to log in</button>
@@ -8705,8 +8708,8 @@ function renderQuickAdd(){
   var foodOpts='<option value="">+ Add a common food…</option>'+FOODS.map(function(f,i){ return '<option value="'+i+'">'+f.name+'</option>'; }).join('');
   el.innerHTML='<div class="qa-head">Quick add &mdash; auto-fills today’s amounts</div>'
     +'<div class="qa-selects">'
-      +(_fqList.length?'<select class="qa-sel" onchange="if(this.value!==\'\'){quickAddFruicey(+this.value);this.value=\'\';this.blur();}">'+fruOpts+'</select>':'')
-      +'<select class="qa-sel" onchange="if(this.value!==\'\'){quickAddFood(+this.value);this.value=\'\';this.blur();}">'+foodOpts+'</select>'
+      +(_fqList.length?'<select class="qa-sel" aria-label="Quick-add a Fruicey drink" onchange="if(this.value!==\'\'){quickAddFruicey(+this.value);this.value=\'\';this.blur();}">'+fruOpts+'</select>':'')
+      +'<select class="qa-sel" aria-label="Quick-add a food item" onchange="if(this.value!==\'\'){quickAddFood(+this.value);this.value=\'\';this.blur();}">'+foodOpts+'</select>'
     +'</div>'
     +'<div id="qa-msg" class="qa-msg"></div>';
 }
@@ -8758,7 +8761,7 @@ function _nutRowHtml(v, days, today){
   return '<div class="nut-row">'
     +'<div class="nut-top"><span class="nut-head-l"><span class="nut-name">'+v.name+'</span><span class="nut-desc">'+(v.desc||'')+'</span></span><span class="nut-target">'+v.label.replace(new RegExp(v.unit+'$'),'<span class="iu">'+v.unit+'</span>')+(v.hpb?'':' &dagger;')+' / <span class="iu">day</span></span></div>'
     +'<div class="nut-mid">'
-      +'<input id="nut-inp-'+v.k+'" class="nut-inp" type="number" inputmode="decimal" min="0" placeholder="add '+v.unit+'" onkeydown="if(event.key===\'Enter\')addVit(\''+v.k+'\')">'
+      +'<input id="nut-inp-'+v.k+'" class="nut-inp" aria-label="Add '+v.unit+'" type="number" inputmode="decimal" min="0" placeholder="add '+v.unit+'" onkeydown="if(event.key===\'Enter\')addVit(\''+v.k+'\')">'
       +'<button type="button" class="nut-add" onclick="addVit(\''+v.k+'\')">Add</button>'
       +'<span class="nut-today">'+(todayAmt>0?('<b>'+_fmtAmt(todayAmt)+'</b> / '+v.rda+' <span class="iu">'+v.unit+'</span> <span class="iu">today</span>'):('0 / '+v.rda+' <span class="iu">'+v.unit+'</span> <span class="iu">today</span>'))+'</span>'
       +(todayAmt>0?'<button type="button" class="nut-clr" onclick="clearVitToday(\''+v.k+'\')" aria-label="Clear today">&times;</button>':'')
@@ -9922,7 +9925,7 @@ document.addEventListener('DOMContentLoaded', function(){
     </div>
     <div id="pd-note-wrap" class="pd-note-wrap" style="display:none">
       <label class="pd-note-label" for="pd-note">Note to Wilson (optional)</label>
-      <textarea id="pd-note" class="pd-note" rows="4" placeholder=""></textarea>
+      <textarea id="pd-note" class="pd-note" rows="4" placeholder="" aria-label="Order note"></textarea>
     </div>
     <div id="pd-cart-summary" class="pd-cart-summary">
       <div class="pd-cs-total" id="pd-cart-summary-text"></div>

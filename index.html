@@ -8243,8 +8243,8 @@ async function renderPotOfGold(phone){
       +'<div style="font-size:13px;font-weight:700">'+seg.name+'</div>'
       +'<div style="font-size:17px;font-weight:800;margin:2px 0 4px">'+(seg.reward||'')+'</div>'
       +(seg.desc?'<div style="font-size:11px;opacity:.95;margin-bottom:6px">'+seg.desc+'</div>':'')
-      +'<div style="font-size:11px;margin-bottom:8px">'+dl+' day'+(dl!==1?'s':'')+' left to redeem</div>'
-      +'<button class="pog-redeem" onclick="redeemPotPrize(\''+pz.id+'\')">Redeem Now</button></div>';
+      +'<div style="font-size:11px;margin-bottom:6px">'+(dl<=0?'This prize has expired.':('Expires '+(pz.expiresAt?pz.expiresAt+' &middot; ':'')+dl+' day'+(dl!==1?'s':'')+' left'))+'</div>'
+      +'<div style="font-size:10px;opacity:.9">Show this screen to our crew to redeem. Screenshots not accepted.</div></div>';
   });
   html+='<div class="pog-section-title">Rewards History</div>';
   if(hist.length===0) html+='<div class="pog-empty">No rewards yet.</div>';
@@ -8263,24 +8263,9 @@ async function renderPotOfGold(phone){
   });
   body.innerHTML=html;
 }
-async function redeemPotPrize(prizeId){
-  if(!currentUser) return;
-  if(!confirm('Redeem this prize now? Only tap once our crew has given you your prize in store.')) return;
-  try{
-    const res=await apiPost({action:'redeemPrize',phone:np(currentUser.phone),prizeId:prizeId});
-    if(res.success){
-      if(res.stampsAdded>0) showToast(res.stampsAdded+' stamp'+(res.stampsAdded>1?'s':'')+' added to your card!');
-      else showToast('Prize redeemed!');
-    }
-    else if(res.error==='prize_expired') showToast('This prize has expired.');
-    else showToast('Could not redeem. Please try again.');
-  }catch(e){ showToast('Connection error.'); }
-  const updated=await apiGet({action:'getStampCard',phone:np(currentUser.phone)}).catch(()=>null);
-  if(updated&&updated.member) stampMember=updated.member;
-  loadRewards();                       // re-render the visible stamp card (shows the added stamps)
-  renderPotOfGold(currentUser.phone);
-  updatePotBadgeApp(currentUser.phone);
-}
+// Customers no longer self-redeem. Won prizes sit in the Pot of Gold with a 30-day countdown and an
+// expiry date; staff tender them at the POS, which marks the PrizeLog row redeemed. The cache
+// invalidation on redeemPrize keeps the app's Pot of Gold, the PrizeLog sheet and the POS in sync.
 
 // ── REWARDS SIGNUP ────────────────────────────────────────────
 async function signupRewardsPass(){

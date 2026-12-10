@@ -3094,15 +3094,39 @@ async function loadMemberPrizes(phone){
       + '<div style="margin-bottom:14px">'
       + prizes.map(function(p){
           var dl = (p.daysLeft!=null && p.daysLeft!=='') ? parseInt(p.daysLeft,10) : null;
-          var expiry = (dl!=null) ? (dl<=0 ? 'expired' : (dl+' day'+(dl===1?'':'s')+' left')) : '';
-          var expCol = (dl!=null && dl<=5) ? '#e74c3c' : '#999';
+          var expired = (dl!=null && dl<=0);
+          var expiry = (dl!=null) ? (expired ? 'expired' : (dl+' day'+(dl===1?'':'s')+' left')) : '';
+          var expCol = (expired || (dl!=null && dl<=5)) ? '#e74c3c' : '#999';
+          var meta = (p.expiresAt?('Expires '+esc(p.expiresAt)+(expiry?' · ':'')):'')+(expiry||'');
           return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;margin-bottom:6px;border:1px solid #f0e2bf;border-radius:8px;background:#fffdf5">'
-            + '<span style="font-size:12px;font-weight:600;color:#9a7b1f">'+esc(p.prize)+'</span>'
-            + (expiry?'<span style="font-size:10px;color:'+expCol+';white-space:nowrap">'+expiry+'</span>':'')
+            + '<span style="display:flex;flex-direction:column;gap:2px;min-width:0">'
+            +   '<span style="font-size:12px;font-weight:600;color:#9a7b1f">'+esc(p.prize)+'</span>'
+            +   (meta?'<span style="font-size:10px;color:'+expCol+';white-space:nowrap">'+meta+'</span>':'')
+            + '</span>'
+            + (expired
+                ? '<span style="font-size:11px;font-weight:700;color:#e74c3c;white-space:nowrap">Expired</span>'
+                : '<button onclick="tenderPrize(\''+np(phone)+'\',\''+esc(p.id)+'\')" style="font-size:12px;font-weight:700;color:#fff;background:#8fcea1;border:none;border-radius:7px;padding:8px 13px;white-space:nowrap;cursor:pointer">Tender</button>')
             + '</div>';
         }).join('')
       + '</div>';
   }catch(e){ box.innerHTML=''; }
+}
+
+// Staff tenders a won prize at the counter: marks the PrizeLog row redeemed (staff-authed via the
+// token apiPost attaches). redeemPrize invalidates the member cache, so the app's Pot of Gold, the
+// PrizeLog sheet and this POS list all drop the prize together. Expired prizes show no Tender button;
+// the backend also hard-blocks tendering anything over 30 days as a second line of defence.
+async function tenderPrize(phone, prizeId){
+  if(!confirm('Tender this prize out now? This marks it redeemed in the customer\'s account and cannot be undone.')) return;
+  try{
+    const res = await apiPost({action:'redeemPrize', phone:np(phone), prizeId:prizeId});
+    if(res && res.success){ showToast('Prize tendered'+(res.prize?': '+res.prize:'')); }
+    else if(res && res.error==='already_redeemed'){ showToast('Already redeemed.'); }
+    else if(res && res.error==='prize_expired'){ showToast('This prize has expired — cannot tender.'); }
+    else if(res && res.error==='not_found'){ showToast('Prize not found.'); }
+    else { showToast('Could not tender. Please try again.'); }
+  }catch(e){ showToast('Connection error.'); }
+  loadMemberPrizes(phone);
 }
 function clearMemberDisplay(){document.getElementById('member-result').style.display='none';}
 var currentPosTab = 'menu';

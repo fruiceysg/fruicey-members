@@ -3189,8 +3189,22 @@ function tenderPrize(phone, prizeId){
         _commitTender(phone, prizeId);
       } else if(eff.type==='stamps'){
         if(!currentMember || !currentMember.phone){ showToast('Attach the member first.'); return; }
-        window._bonusStamps = (window._bonusStamps||0) + eff.qty;   // stack bonus stamps
-        _commitTender(phone, prizeId);
+        // Bonus stamps aren't tied to a sale, so credit them to the card RIGHT NOW (idempotent per prize
+        // via rcptNo), then mark redeemed. Only mark redeemed if the stamp credit actually succeeded.
+        (async function(){
+          var sres = null;
+          try{ sres = await apiPost({action:'addStampsForSale', phone:np(phone), qty:eff.qty, rcptNo:'prize_'+prizeId}); }
+          catch(e){ showToast('Connection error.'); return; }
+          if(!sres || !sres.success){ showToast(sres && sres.error ? ('Could not add stamps: '+sres.error) : 'Could not add stamps. Please try again.'); return; }
+          if(currentMember){
+            if(sres.stamps!=null) currentMember.stamps = sres.stamps;
+            if(sres.pendingStamps!=null) currentMember.pendingStamps = sres.pendingStamps;
+            if(sres.cardsCompleted!=null) currentMember.cardsCompleted = sres.cardsCompleted;
+            try{ if(typeof showMemberDisplay==='function') showMemberDisplay(currentMember); }catch(e){}
+          }
+          showToast(eff.qty+' bonus stamp'+(eff.qty>1?'s':'')+' added to card');
+          _commitTender(phone, prizeId);
+        })();
       } else { // 'free' — staff picks which cart item is free, then the tender is committed
         window._pendingTenderRedeem = {phone:phone, prizeId:prizeId};
         renderFreeItemPicker();

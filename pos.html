@@ -3088,6 +3088,7 @@ async function loadMemberPrizes(phone){
   try{
     const r = await apiGet({action:'getSavedPrizes', phone:np(phone)});
     const prizes = (r && r.prizes) || [];
+    window._memberPrizes = prizes;   // so tenderPrize() can name the prize in its themed confirm dialog
     if(!prizes.length){ box.innerHTML=''; return; }
     box.innerHTML =
       '<div style="font-size:13px;font-weight:600;color:#555;margin-bottom:8px">Prizes to redeem <span style="color:#c9a24a">('+prizes.length+')</span></div>'
@@ -3112,14 +3113,28 @@ async function loadMemberPrizes(phone){
   }catch(e){ box.innerHTML=''; }
 }
 
-// Staff tenders a won prize at the counter: marks the PrizeLog row redeemed (staff-authed via the
-// token apiPost attaches). redeemPrize invalidates the member cache, so the app's Pot of Gold, the
-// PrizeLog sheet and this POS list all drop the prize together. Expired prizes show no Tender button;
-// the backend also hard-blocks tendering anything over 30 days as a second line of defence.
-async function tenderPrize(phone, prizeId){
-  if(!confirm('Tender this prize out now? This marks it redeemed in the customer\'s account and cannot be undone.')) return;
+// Staff tenders a won prize at the counter in ONE action: it applies the prize's effect to the current
+// order AND marks the PrizeLog row redeemed (staff-authed via the token apiPost attaches). redeemPrize
+// invalidates the member cache, so the app's Pot of Gold, the PrizeLog sheet and this POS list all drop
+// the prize together. Expired prizes show no Tender button; the backend also hard-blocks tendering
+// anything over 30 days as a second line of defence.
+//
+// Prize name -> bill effect. Keys are the EXACT names the app stores in the PrizeLog (its WHEEL_SEGMENTS):
+//   amt    = $ off the order        stamps = bonus stamps added on tender        free = pick a cart item to zero
+var PRIZE_EFFECTS = {
+  '$1 Off':                        {type:'amt', amt:1},
+  'Free Upsize on Shakes/Juices':  {type:'amt', amt:1},
+  '$3 Off':                        {type:'amt', amt:3},
+  '3 Bonus Stamps':                {type:'stamps', qty:3},
+  'Free Juice/Shake':              {type:'free'},
+  '$2 Off Acai Bowl':              {type:'amt', amt:2},
+  'Free Cold Press':               {type:'free'}
+};
+
+// Mark the prize redeemed in the PrizeLog, then refresh the panel.
+async function _commitTender(phone, prizeId){
   try{
-    const res = await apiPost({action:'redeemPrize', phone:np(phone), prizeId:prizeId});
+    var res = await apiPost({action:'redeemPrize', phone:np(phone), prizeId:prizeId});
     if(res && res.success){ showToast('Prize tendered'+(res.prize?': '+res.prize:'')); }
     else if(res && res.error==='already_redeemed'){ showToast('Already redeemed.'); }
     else if(res && res.error==='prize_expired'){ showToast('This prize has expired — cannot tender.'); }
@@ -3127,6 +3142,54 @@ async function tenderPrize(phone, prizeId){
     else { showToast('Could not tender. Please try again.'); }
   }catch(e){ showToast('Connection error.'); }
   loadMemberPrizes(phone);
+}
+
+function tenderPrize(phone, prizeId){
+  // Find the tapped prize (loadMemberPrizes stored the list) for its name + effect. A customer can hold
+  // several prizes; each row has its own Tender button, so this acts only on the one that was tapped.
+  var list = window._memberPrizes || [], pz = null;
+  for(var i=0;i<list.length;i++){ if(list[i].id===prizeId){ pz=list[i]; break; } }
+  var nm = (pz && pz.prize) ? String(pz.prize) : 'this prize';
+  var nmEsc = nm.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  var eff = PRIZE_EFFECTS[nm] || null;
+  var usesOffset = !!(eff && (eff.type==='amt' || eff.type==='free'));
+
+  // A 'free' prize needs something in the cart to zero out.
+  if(eff && eff.type==='free' && !cart.length){ showToast('Add the free item to the cart first, then tap Tender.'); return; }
+
+  var effLine;
+  if(!eff){ effLine = 'This prize has no automatic bill effect — it will just be marked redeemed.'; }
+  else if(eff.type==='amt'){ effLine = 'Applies <b>$'+eff.amt+' off</b> this order and marks it redeemed.'; }
+  else if(eff.type==='stamps'){ effLine = 'Adds <b>'+eff.qty+' bonus stamps</b> on tender and marks it redeemed.'; }
+  else { effLine = 'Lets you pick the <b>free item</b> from the cart, then marks it redeemed.'; }
+
+  // Prizes STACK on one bill; the discount is capped so the total never drops below $0. Show what's on.
+  var replaceNote = (usesOffset && (window._redeemLabel||'')!=='')
+    ? '<br><br><span style="font-size:12px;color:#888">Stacks on top of: <b>'+String(window._redeemLabel).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</b></span>'
+    : '';
+
+  showConfirmModal(
+    'Tender prize',
+    'Confirm you’ve handed <b>'+nmEsc+'</b> to the customer.<br><br>'+effLine+' This can’t be undone.'+replaceNote,
+    'Tender prize', '#27ae60', '#f0faf4', '#27ae60',
+    function(){
+      if(!eff){ _commitTender(phone, prizeId); return; }
+      if(eff.type==='amt'){
+        window._redeemOffset = +(((window._redeemOffset||0)) + eff.amt).toFixed(2);   // stack onto any reward already on the bill
+        window._redeemLabel = window._redeemLabel ? (window._redeemLabel + ' + ' + nm) : nm;
+        if(typeof updateTotals==='function') updateTotals();
+        _commitTender(phone, prizeId);
+      } else if(eff.type==='stamps'){
+        if(!currentMember || !currentMember.phone){ showToast('Attach the member first.'); return; }
+        window._bonusStamps = (window._bonusStamps||0) + eff.qty;   // stack bonus stamps
+        _commitTender(phone, prizeId);
+      } else { // 'free' — staff picks which cart item is free, then the tender is committed
+        window._pendingTenderRedeem = {phone:phone, prizeId:prizeId};
+        renderFreeItemPicker();
+        document.getElementById('prize-modal').classList.add('open');
+      }
+    }
+  );
 }
 function clearMemberDisplay(){document.getElementById('member-result').style.display='none';}
 var currentPosTab = 'menu';
@@ -3858,8 +3921,8 @@ var WHEEL_PRIZES = [
   {name:'$2 Off Acai Bowl', type:'amt', amt:2},
   {name:'Free Cold Press', type:'free'}
 ];
-function openPrizeModal(){ renderPrizeList(); document.getElementById('prize-modal').classList.add('open'); }
-function closePrizeModal(){ document.getElementById('prize-modal').classList.remove('open'); }
+function openPrizeModal(){ window._pendingTenderRedeem=null; renderPrizeList(); document.getElementById('prize-modal').classList.add('open'); }
+function closePrizeModal(){ document.getElementById('prize-modal').classList.remove('open'); window._pendingTenderRedeem=null; }
 function renderPrizeList(){
   var html = WHEEL_PRIZES.map(function(p,idx){ return '<button class="prize-item" onclick="selectPrize('+idx+')">'+p.name+'</button>'; }).join('');
   html += '<button class="prize-item clear" onclick="clearReward()">Clear reward</button>';
@@ -3867,6 +3930,7 @@ function renderPrizeList(){
 }
 function selectPrize(idx){
   var p=WHEEL_PRIZES[idx]; if(!p) return;
+  window._pendingTenderRedeem=null;   // a manual pick from the wheel-prize list is not a tender
   if(p.type==='amt'){ window._redeemOffset=p.amt; window._redeemLabel=p.name; closePrizeModal(); updateTotals(); showToast(p.name+' applied'); }
   else if(p.type==='stamps'){ if(!currentMember||!currentMember.phone){ showToast('Attach a member first to add bonus stamps'); return; } window._bonusStamps=p.qty; closePrizeModal(); showToast(p.qty+' bonus stamps will be added on tender'); }
   else if(p.type==='free'){ renderFreeItemPicker(); }
@@ -3878,7 +3942,7 @@ function renderFreeItemPicker(){
   html += '<button class="prize-item clear" onclick="renderPrizeList()">Back</button>';
   document.getElementById('prize-list').innerHTML=html;
 }
-function selectFreeItem(idx){ var i=cart[idx]; if(!i) return; i._freeRedeem=true; window._redeemOffset=+(Number(i.price)||0).toFixed(2); window._redeemLabel='Free: '+i.label; closePrizeModal(); updateTotals(); showToast('Free '+i.label+' applied'); }
+function selectFreeItem(idx){ var i=cart[idx]; if(!i) return; var pend=window._pendingTenderRedeem; window._pendingTenderRedeem=null; i._freeRedeem=true; var _fp=+(Number(i.price)||0).toFixed(2), _fl='Free: '+i.label; if(pend){ window._redeemOffset=+(((window._redeemOffset||0))+_fp).toFixed(2); window._redeemLabel=window._redeemLabel?(window._redeemLabel+' + '+_fl):_fl; } else { window._redeemOffset=_fp; window._redeemLabel=_fl; } closePrizeModal(); updateTotals(); showToast('Free '+i.label+' applied'); if(pend){ _commitTender(pend.phone, pend.prizeId); } }
 function clearReward(){ window._redeemOffset=0; window._redeemLabel=''; window._bonusStamps=0; cart.forEach(function(it){ if(it) delete it._freeRedeem; }); closePrizeModal(); updateTotals(); showToast('Reward cleared'); }
 // ── SPLIT PAYMENT (two in-store methods) ─────────────────────────────
 // A split sale stores its payment as a readable, parseable string:

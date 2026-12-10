@@ -3083,34 +3083,42 @@ function loadMemberHistory(phone){
 async function loadMemberPrizes(phone){
   const box = document.getElementById('member-prizes');
   if(!box) return;
-  box.innerHTML = '';
   const esc = function(s){ var d=document.createElement('div'); d.textContent=(s==null?'':String(s)); return d.innerHTML; };
-  try{
-    const r = await apiGet({action:'getSavedPrizes', phone:np(phone)});
-    const prizes = (r && r.prizes) || [];
-    window._memberPrizes = prizes;   // so tenderPrize() can name the prize in its themed confirm dialog
-    if(!prizes.length){ box.innerHTML=''; return; }
-    box.innerHTML =
-      '<div style="font-size:13px;font-weight:600;color:#555;margin-bottom:8px">Prizes to redeem <span style="color:#c9a24a">('+prizes.length+')</span></div>'
-      + '<div style="margin-bottom:14px">'
-      + prizes.map(function(p){
-          var dl = (p.daysLeft!=null && p.daysLeft!=='') ? parseInt(p.daysLeft,10) : null;
-          var expired = (dl!=null && dl<=0);
-          var expiry = (dl!=null) ? (expired ? 'expired' : (dl+' day'+(dl===1?'':'s')+' left')) : '';
-          var expCol = (expired || (dl!=null && dl<=5)) ? '#e74c3c' : '#999';
-          var meta = (p.expiresAt?('Expires '+esc(p.expiresAt)+(expiry?' · ':'')):'')+(expiry||'');
-          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;margin-bottom:6px;border:1px solid #f0e2bf;border-radius:8px;background:#fffdf5">'
-            + '<span style="display:flex;flex-direction:column;gap:2px;min-width:0">'
-            +   '<span style="font-size:12px;font-weight:600;color:#9a7b1f">'+esc(p.prize)+'</span>'
-            +   (meta?'<span style="font-size:10px;color:'+expCol+';white-space:nowrap">'+meta+'</span>':'')
-            + '</span>'
-            + (expired
-                ? '<span style="font-size:11px;font-weight:700;color:#e74c3c;white-space:nowrap">Expired</span>'
-                : '<button onclick="tenderPrize(\''+np(phone)+'\',\''+esc(p.id)+'\')" style="font-size:12px;font-weight:700;color:#fff;background:#8fcea1;border:none;border-radius:7px;padding:8px 13px;white-space:nowrap;cursor:pointer">Tender</button>')
-            + '</div>';
-        }).join('')
-      + '</div>';
-  }catch(e){ box.innerHTML=''; }
+  box.innerHTML = '<div style="font-size:11px;color:#aaa;padding:4px 2px">Loading prizes…</div>';
+  // Apps Script can be slow or flaky on a cold call, which used to leave the panel silently blank.
+  // Try twice before giving up, then show a tap-to-retry instead of nothing.
+  var r = null;
+  for(var _try=0; _try<2 && !(r && r.prizes); _try++){
+    if(_try>0){ await new Promise(function(res){ setTimeout(res, 600); }); }
+    try{ r = await apiGet({action:'getSavedPrizes', phone:np(phone)}); }catch(e){ r = null; }
+  }
+  if(!r || !r.prizes){
+    box.innerHTML = '<div style="font-size:11px;color:#e67e22;padding:4px 2px;cursor:pointer;text-decoration:underline" onclick="loadMemberPrizes(\''+np(phone)+'\')">Couldn’t load prizes — tap to retry</div>';
+    return;
+  }
+  const prizes = r.prizes || [];
+  window._memberPrizes = prizes;   // so tenderPrize() can name the prize in its themed confirm dialog
+  if(!prizes.length){ box.innerHTML=''; return; }
+  box.innerHTML =
+    '<div style="font-size:13px;font-weight:600;color:#555;margin-bottom:8px">Prizes to redeem <span style="color:#c9a24a">('+prizes.length+')</span></div>'
+    + '<div style="margin-bottom:14px">'
+    + prizes.map(function(p){
+        var dl = (p.daysLeft!=null && p.daysLeft!=='') ? parseInt(p.daysLeft,10) : null;
+        var expired = (dl!=null && dl<=0);
+        var expiry = (dl!=null) ? (expired ? 'expired' : (dl+' day'+(dl===1?'':'s')+' left')) : '';
+        var expCol = (expired || (dl!=null && dl<=5)) ? '#e74c3c' : '#999';
+        var meta = (p.expiresAt?('Expires '+esc(p.expiresAt)+(expiry?' · ':'')):'')+(expiry||'');
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;margin-bottom:6px;border:1px solid #f0e2bf;border-radius:8px;background:#fffdf5">'
+          + '<span style="display:flex;flex-direction:column;gap:2px;min-width:0">'
+          +   '<span style="font-size:12px;font-weight:600;color:#9a7b1f">'+esc(p.prize)+'</span>'
+          +   (meta?'<span style="font-size:10px;color:'+expCol+';white-space:nowrap">'+meta+'</span>':'')
+          + '</span>'
+          + (expired
+              ? '<span style="font-size:11px;font-weight:700;color:#e74c3c;white-space:nowrap">Expired</span>'
+              : '<button onclick="tenderPrize(\''+np(phone)+'\',\''+esc(p.id)+'\')" style="font-size:12px;font-weight:700;color:#fff;background:#8fcea1;border:none;border-radius:7px;padding:8px 13px;white-space:nowrap;cursor:pointer">Tender</button>')
+          + '</div>';
+      }).join('')
+    + '</div>';
 }
 
 // Staff tenders a won prize at the counter in ONE action: it applies the prize's effect to the current
@@ -3764,6 +3772,19 @@ async function clearCart(){
   document.querySelectorAll('.pay-btn').forEach(b=>b.classList.remove('pay-active'));
   if(typeof resetCreditState==='function') resetCreditState();
   renderCart();
+}
+
+// One-tap full reset: clears the order AND fully detaches the member, so either the order "Clear all"
+// or the member "Clear" button now resets both at once (previously each cleared only its own half).
+async function clearAllPos(){
+  if(cart.length && !(await uiConfirm('Clear the order and member?'))) return;
+  cart=[]; paymentMethod='';
+  window._redeemOffset=0; window._redeemLabel=''; window._bonusStamps=0;
+  document.querySelectorAll('.pay-btn').forEach(function(b){ b.classList.remove('pay-active'); });
+  if(typeof resetCreditState==='function') resetCreditState();
+  clearMember(true);   // full member clear: currentMember=null, prizes/history/inputs, order-member badge, discounts
+  renderCart();
+  showToast('Cleared');
 }
 
 // ── HOLD / RESUME TRANSACTIONS ───────────────────────────────────────
@@ -4909,8 +4930,8 @@ document.getElementById('product-grid').addEventListener('dblclick', async funct
 
 // Wire up buttons that aren't inside dynamic HTML
 document.getElementById('lookup-btn').addEventListener('click', lookupMember);
-document.getElementById('clear-member-btn').addEventListener('click', clearMember);
-document.getElementById('clear-cart-btn').addEventListener('click', clearCart);
+document.getElementById('clear-member-btn').addEventListener('click', clearAllPos);
+document.getElementById('clear-cart-btn').addEventListener('click', clearAllPos);
 _loadHeld();   // restore any parked orders and update the Held button
 document.getElementById('checkout-btn').addEventListener('click', checkout);
 document.getElementById('close-receipt-btn').addEventListener('click', closeReceipt);

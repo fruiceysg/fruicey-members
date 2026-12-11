@@ -430,6 +430,7 @@ body{font-family:var(--font);background:#f0f2f5;color:#111;height:100dvh;display
         <div class="disc-row" id="bday-row" style="color:#d6418c"><span id="bday-label">Birthday free</span><span id="bday-val"></span></div>
         <div class="disc-row" id="redeem-row" style="color:#c9a24a"><span id="redeem-label">Reward</span><span id="redeem-val"></span></div>
         <div class="total-row"><span>Total</span><span id="total-val">$0.00</span></div>
+        <input type="text" id="order-remark" placeholder="Remark for this receipt (optional)" autocomplete="off" style="width:100%;box-sizing:border-box;padding:8px 10px;margin:6px 0 8px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:13px">
         <div class="pay-grid">
           <button class="pay-btn" data-method="Cash"><i class="ti ti-cash"></i> Cash</button>
           <button class="pay-btn" data-method="PayNow"><i class="ti ti-qrcode"></i> PayNow</button>
@@ -1675,7 +1676,7 @@ function saveReceiptPDF(){
   showToast('Generating PDF...');
   function doPDF(){
    try{
-    var est=130 + (sale.items.length*9) + (sale.discount>0?10:0) + ((sale.bdayFree||0)>0?6:0) + ((sale.reward||0)>0?6:0) + ((sale.bonusStamps||0)>0?6:0) + (sale.payment==='Cash'?10:0);
+    var est=130 + (sale.items.length*9) + (sale.discount>0?10:0) + ((sale.bdayFree||0)>0?6:0) + ((sale.reward||0)>0?6:0) + ((sale.bonusStamps||0)>0?6:0) + (sale.payment==='Cash'?10:0) + (sale.orderRemark?16:0);
     var doc=new window.jspdf.jsPDF({unit:'mm',format:[80, Math.max(170, est)]});
     var hasF=_registerFruiceyFonts(doc);
     var BODY=hasF?'Fruicey':'helvetica';
@@ -1726,6 +1727,7 @@ function saveReceiptPDF(){
       FT(false);doc.text('Cash Tendered',lm,y);FN(false);doc.text('$'+sale.cashTendered.toFixed(2),rm,y,{align:'right'});y+=4;
       FT(true);doc.text('Change Due',lm,y);FN(true);doc.text('$'+(sale.changeDue||0).toFixed(2),rm,y,{align:'right'});y+=4;
     }
+    if(sale.orderRemark){ dash();y+=3; FT(true);doc.setFontSize(8);doc.text('Remark',lm,y);y+=4; FT(false);doc.setFontSize(7.5); var _rk=doc.splitTextToSize(String(sale.orderRemark),rm-lm); doc.text(_rk,lm,y); y+=_rk.length*3.5+1; doc.setFontSize(8); }
     dash();y+=4;
     FT(false);doc.setFontSize(8);doc.text('Thank You For Visiting Fruicey!',40,y,{align:'center'});y+=4;
     FT(true);doc.text('www.fruicey.sg',40,y,{align:'center'});y+=6;
@@ -2168,6 +2170,7 @@ function buildReceiptLines(){
     lines.push(right('Cash','$'+(sale.cashTendered||0).toFixed(2)));
     lines.push(right('Change','$'+(sale.changeDue||0).toFixed(2)));
   }
+  if(sale.orderRemark){ lines.push(dashes()); lines.push('Remark:'); (String(sale.orderRemark).match(/.{1,32}/g)||[]).forEach(function(l){ lines.push(l); }); }
   lines.push(dashes());
   lines.push(center('Thank You For Visiting'));
   lines.push(center('Fruicey! www.fruicey.sg'));
@@ -3779,6 +3782,7 @@ function updateTotals(){
 async function clearCart(){
   if(cart.length && !(await uiConfirm('Clear entire order?'))) return;
   cart=[];currentMember=null;memberDiscount=0;paymentMethod='';
+  (function(){ var _or=document.getElementById('order-remark'); if(_or) _or.value=''; })();
   window._redeemOffset=0; window._redeemLabel=''; window._bonusStamps=0; window._bdayFreeEligible=false; window._bdayDoubleStamps=false; window._manualDisc=false; window._manualDiscLabel=''; document.querySelectorAll('.pos-disc-btn').forEach(function(b){b.classList.remove('active');});
   document.getElementById('member-phone').value='';
   clearMemberDisplay();
@@ -3792,6 +3796,7 @@ async function clearCart(){
 async function clearAllPos(){
   if(cart.length && !(await uiConfirm('Clear the order and member?'))) return;
   cart=[]; paymentMethod='';
+  (function(){ var _or=document.getElementById('order-remark'); if(_or) _or.value=''; })();
   window._redeemOffset=0; window._redeemLabel=''; window._bonusStamps=0;
   document.querySelectorAll('.pay-btn').forEach(function(b){ b.classList.remove('pay-active'); });
   if(typeof resetCreditState==='function') resetCreditState();
@@ -4131,7 +4136,8 @@ async function checkout(){
       total,
       payment:paymentMethod,
       member:currentMember?currentMember.first+' '+currentMember.last:null,
-      memberPhone:currentMember?currentMember.phone:null
+      memberPhone:currentMember?currentMember.phone:null,
+      orderRemark:(function(){ var el=document.getElementById('order-remark'); return el?el.value.trim():''; })()
     };
     // Save to Sheets (Sheets is the ONLY source of truth)
     try{
@@ -4173,7 +4179,8 @@ async function checkout(){
         payment: sale.payment,
         member: sale.member||'',
         memberPhone: sale.memberPhone||'',
-        creditUsed: sale.creditUsed ? sale.creditUsed.toFixed(2) : ''
+        creditUsed: sale.creditUsed ? sale.creditUsed.toFixed(2) : '',
+        note: sale.orderRemark||''
       });
 
       // Member-only: record spend, then award stamps. These MUST run one after the other —
@@ -4254,6 +4261,7 @@ function genReceiptNo(){
 function showReceiptWithChange(sale){showReceipt(sale,sale.changeDue||0,sale.cashTendered||0);}
 function showReceipt(sale,changeDue,cashTendered){
   changeDue=changeDue||0;cashTendered=cashTendered||0;
+  if(sale && !sale.orderRemark && sale.note) sale.orderRemark = sale.note;   // past receipts store the remark in .note
   var disc=sale.discount||0,total=sale.total||0,rcptNo=sale.rcptNo||genReceiptNo();
   var reward=sale.reward||0, rewardLabel=sale.rewardLabel||'Reward', bonusStamps=sale.bonusStamps||0;
   var bdayFree=sale.bdayFree||0, bdayFreeLabel=sale.bdayFreeLabel||'Birthday free';
@@ -4291,6 +4299,7 @@ function showReceipt(sale,changeDue,cashTendered){
     +(sale.newCreditBalance!==undefined?'<div style="display:flex;justify-content:space-between;font-size:11px;color:#888;margin-bottom:3px"><span>Credit Balance</span><span class="rnum">$'+(+sale.newCreditBalance).toFixed(2)+'</span></div>':'')
     +(sale.payment==='Cash'?'<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:2px"><span>Cash Tendered</span><span class="rnum">$'+cashTendered.toFixed(2)+'</span></div><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#27ae60"><span>Change Due</span><span class="rnum">$'+changeDue.toFixed(2)+'</span></div>':'')
     +'</div>'
+    +(sale.orderRemark?'<div style="margin-top:8px;padding:8px 10px;background:#fffdf5;border:1px dashed #e0d4a8;border-radius:6px;font-size:11px;color:#555"><b style="font-family:var(--brand);font-weight:600">Remark:</b> '+String(sale.orderRemark).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>':'')
     +'<div style="text-align:center;margin-top:14px;padding-top:10px;border-top:2px dashed #ddd;font-size:10px;color:#888;line-height:1.8;font-family:var(--brand)">Thank You For Visiting Fruicey!<br><b style="color:#555">www.fruicey.sg</b></div>'
     +'<div style="text-align:center;margin-top:10px;padding-top:10px;border-top:1px dashed #eee">'
     +'<div style="font-size:11px;font-weight:600;color:#555;margin-bottom:5px;font-family:var(--brand)">Join Our Rewards Pass — Free!</div>'

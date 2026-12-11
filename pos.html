@@ -4234,6 +4234,8 @@ async function checkout(){
       console.log('Sheet save failed — keeping local copy',e);
       salesLog.unshift(sale);
     }
+    // The order remark belongs to this sale only — clear the field so the next order starts fresh.
+    var _orm=document.getElementById('order-remark'); if(_orm) _orm.value='';
     if(paymentMethod === 'Cash' || (posCreditPhone && posCreditBalance > 0 && paymentMethod === 'Cash')){
       // For split credit+cash, show remaining amount in cash modal
       var cashTotal = sale.total;

@@ -1471,11 +1471,10 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
   .nav-tab{flex:0 0 auto;width:auto;flex-direction:row;gap:8px;padding:13px 20px}
   /* Reserve the fixed nav's space right under the canopy, so EVERYTHING after the canopy — including the
      menu's promo banner and category tabs that live inside the sticky topbar — sits below the nav. */
-  .canopy{margin-bottom:50px}
+  .canopy{margin-bottom:60px}
   .nav-burger{display:flex}
-  /* Self-collect promo: hide the full-width menu banner on desktop; show a "Promotions" tab instead. */
-  .menu-promo-banner{display:none}
-  .nav-promo{display:flex}
+  /* Self-collect promo: the "Promotions" tab appears + the menu banner hides only at >=1100px (below),
+     so narrower desktop widths fall back to the mobile-style banner above the categories. */
   /* Burger pages (fruit boxes, subscriptions, story, delivery): hide the left nav + go full width */
   body:has(#scr-fruitbox.active) .bottom-nav,
   body:has(#scr-subscriptions.active) .bottom-nav,
@@ -1505,6 +1504,9 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
   body:has(#scr-fruitbox.active) .fb-footer{left:50%}
 }
 @media (min-width:1200px){ .bottom-nav{top:calc(var(--header-h) + 124px)} }
+/* Only when the nav has room for the extra item: show the Promotions tab and hide the menu banner.
+   Below 1100px the Promotions tab is hidden and the mobile-style self-collect banner shows instead. */
+@media (min-width:1100px){ .nav-promo{display:flex} .menu-promo-banner{display:none} }
 @media (min-width:1300px){
   .product-grid{grid-template-columns:repeat(5,1fr);gap:18px;padding:18px 28px}
   .product-img{height:200px}

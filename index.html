@@ -174,6 +174,7 @@ body{font-family:var(--body);background:#f5f5f7;color:var(--text);min-height:100
 }
 @media (prefers-reduced-motion:reduce){.feature-wrap.feat-centered .glow-cta{animation:none;box-shadow:0 0 0 3px rgba(255,255,255,.95),0 0 12px 3px rgba(123,206,161,.9),0 4px 14px rgba(0,0,0,.28)}}
 .nav-burger{display:none}
+.selfcollect-circle{display:none}
 
 /* SCREENS */
 .screen{display:none;min-height:calc(100vh - var(--nav));position:relative;z-index:1}
@@ -1472,6 +1473,11 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
      menu's promo banner and category tabs that live inside the sticky topbar — sits below the nav. */
   .canopy{margin-bottom:50px}
   .nav-burger{display:flex}
+  /* Self-collect promo: hide the full-width menu banner on desktop; show a compact circle beside "More". */
+  .menu-promo-banner{display:none}
+  .selfcollect-circle{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;width:50px;height:50px;border-radius:50%;background:var(--green);color:#fff;border:none;font-family:var(--font);cursor:pointer;line-height:1;padding:0;margin-left:-18px;box-shadow:0 2px 8px rgba(28,77,58,.3)}
+  .selfcollect-circle .sc-pct{font-size:15px;font-weight:800}
+  .selfcollect-circle .sc-off{font-size:8px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-top:1px}
   /* Burger pages (fruit boxes, subscriptions, story, delivery): hide the left nav + go full width */
   body:has(#scr-fruitbox.active) .bottom-nav,
   body:has(#scr-subscriptions.active) .bottom-nav,
@@ -1568,6 +1574,7 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
   <button class="nav-tab" id="nav-rewards" onclick="goTab('rewards')"> <i class="ti ti-star"></i>    <span>Rewards</span></button>
   <button class="nav-tab" id="nav-account" onclick="goTab('account')"> <i class="ti ti-user"></i>    <span>Account</span></button>
   <button class="nav-tab nav-burger" id="nav-more" onclick="openDrawer()" aria-label="More"><i class="ti ti-menu-2"></i><span>More</span></button>
+  <button class="selfcollect-circle" title="Self-collect in shop &amp; enjoy 10% off!" aria-label="Self-collect in shop and enjoy 10% off"><span class="sc-pct">10%</span><span class="sc-off">off</span></button>
 </nav>
 
 <!-- Phone-only swipe hint: slow-blinking chevrons pinned to the viewport middle (body-level so a

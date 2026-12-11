@@ -1468,8 +1468,9 @@ body:has(.modal-bg.open) .acc-logout-fixed,body:has(.cart-sheet.open) .acc-logou
   /* The bar sits clear of the canopy so the awning's full bottom edge is revealed above it. */
   .bottom-nav{flex-direction:row;justify-content:center;flex-wrap:nowrap;top:calc(var(--header-h) + 104px);bottom:auto;left:0;right:0;transform:none;width:100%;height:auto;max-width:none;border-top:none;border-bottom:1px solid var(--border);box-shadow:0 3px 12px rgba(0,0,0,.06);padding:0;gap:40px;z-index:55}
   .nav-tab{flex:0 0 auto;width:auto;flex-direction:row;gap:8px;padding:13px 20px}
-  /* Push each screen's content below the fixed horizontal nav that sits flush under the canopy. */
-  .home-topbar{margin-bottom:48px}
+  /* Reserve the fixed nav's space right under the canopy, so EVERYTHING after the canopy — including the
+     menu's promo banner and category tabs that live inside the sticky topbar — sits below the nav. */
+  .canopy{margin-bottom:50px}
   .nav-burger{display:flex}
   /* Burger pages (fruit boxes, subscriptions, story, delivery): hide the left nav + go full width */
   body:has(#scr-fruitbox.active) .bottom-nav,

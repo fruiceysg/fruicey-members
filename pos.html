@@ -335,7 +335,7 @@ body{font-family:var(--font);background:#f0f2f5;color:#111;height:100dvh;display
         <div id="order-pause-bar" style="padding:11px 12px;flex-shrink:0;display:flex;gap:10px;align-items:center;border-bottom:1px solid #eee;background:#fafafa">
           <span id="order-pause-dot" style="width:10px;height:10px;border-radius:50%;background:#2ecc71;flex-shrink:0"></span>
           <span id="order-pause-label" style="font-size:13px;font-weight:700;color:#333">App ordering is OPEN</span>
-          <button id="order-pause-btn" onclick="toggleAppOrders()" style="margin-left:auto;padding:7px 14px;background:#dd8581;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">Pause app orders</button>
+          <button id="order-pause-btn" onclick="toggleAppOrders()" style="margin-left:auto;padding:7px 14px;background:#dd8581;color:#fff;border:none;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">Close app orders</button>
         </div>
         <div id="order-schedule-bar" style="padding:10px 12px;flex-shrink:0;border-bottom:1px solid #eee;display:flex;flex-direction:column;gap:7px">
           <div style="font-size:12px;font-weight:700;color:#333">Schedule a closure (app orders off for a date range)</div>
@@ -348,18 +348,15 @@ body{font-family:var(--font);background:#f0f2f5;color:#111;height:100dvh;display
           <input type="text" id="close-msg" placeholder="Message shown to customers (optional)" style="font-family:var(--font);font-size:12px;padding:5px 8px;border:1px solid #e0e0e0;border-radius:6px">
           <div id="close-current" style="font-size:11px;color:#888"></div>
         </div>
-        <div id="order-hours-bar" style="padding:10px 12px;flex-shrink:0;border-bottom:1px solid #eee;display:flex;flex-direction:column;gap:7px">
-          <div style="display:flex;align-items:center;gap:8px">
-            <div style="font-size:12px;font-weight:700;color:#333">App order receiving hours</div>
-            <label style="margin-left:auto;font-size:12px;color:#555;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="hours-on" onchange="_hoursDirty=true"> Enforce hours</label>
+        <div id="order-snooze-bar" style="padding:10px 12px;flex-shrink:0;border-bottom:1px solid #eee;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:12px;font-weight:700;color:#333">Pause app orders temporarily (auto-resumes)</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button onclick="pauseOrders(30)" style="padding:6px 14px;background:#e6a23c;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">30 min</button>
+            <button onclick="pauseOrders(60)" style="padding:6px 14px;background:#e6a23c;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">1 hr</button>
+            <button onclick="pauseOrders(120)" style="padding:6px 14px;background:#e6a23c;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">2 hrs</button>
+            <button id="snooze-resume-btn" onclick="resumeSnooze()" style="display:none;padding:6px 14px;background:#2ecc71;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">Resume now</button>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#555">
-            <label style="display:flex;align-items:center;gap:4px">Open <input type="time" id="hours-open" onchange="_hoursDirty=true" style="font-family:var(--font);font-size:12px;padding:4px 6px;border:1px solid #e0e0e0;border-radius:6px"></label>
-            <label style="display:flex;align-items:center;gap:4px">Last order <input type="time" id="hours-close" onchange="_hoursDirty=true" style="font-family:var(--font);font-size:12px;padding:4px 6px;border:1px solid #e0e0e0;border-radius:6px"></label>
-            <button onclick="saveHours()" style="padding:6px 12px;background:#7aa874;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;font-family:var(--font)">Save hours</button>
-          </div>
-          <div id="hours-days" style="display:flex;gap:5px;flex-wrap:wrap"></div>
-          <div id="hours-current" style="font-size:11px;color:#888"></div>
+          <div id="snooze-current" style="font-size:11px;color:#888"></div>
         </div>
         <div style="padding:12px;flex-shrink:0;display:flex;gap:8px;align-items:center">
           <span style="font-size:13px;font-weight:600;color:#555">Customer app orders — tap to change status</span>
@@ -2394,8 +2391,9 @@ function fbMirrorMember(phone, r){
 // automatic fallback: if Firebase staff sign-in ever fails, orders still come through (just slower).
 let _ordersUnsub = null;
 // ── Pause / resume customer-app ordering (shared config/shop flag read by the app) ──
-var _posOrdersOpen = true, __posShopUnsub = null, _posShopData = null;
+var _posOrdersOpen = true, __posShopUnsub = null, _posShopData = null, _posResumeTimer = null;
 function _posSgtDate(){ return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10); }
+function _posHM(ms){ var d=new Date(ms+8*3600*1000); return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); }
 function _fmtDMY(ds){ if(!ds) return ''; var p=ds.split('-'); return p.length===3 ? (p[2]+'/'+p[1]+'/'+p[0]) : ds; }
 function startPosShopWatch(){
   if(!window.fdb || __posShopUnsub) return;
@@ -2406,47 +2404,35 @@ function startPosShopWatch(){
   }, function(e){ console.warn('shop status listener', e && e.code); });
 }
 function _fmt12p(hm){ if(!hm||hm.indexOf(':')<0) return hm||''; var p=hm.split(':'); var H=+p[0], m=p[1]; var ap=H>=12?'pm':'am'; var h=((H+11)%12)+1; return h+(m==='00'?'':(':'+m))+ap; }
-function _daysLabelP(days){ var s=(days||[]).slice().sort(function(a,b){return a-b;}); if(s.length===7) return 'every day'; if(s.length===6&&s.indexOf(0)<0) return 'Mon–Sat'; if(!s.length) return 'no days'; var N=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']; return s.map(function(d){return N[d];}).join(', '); }
 function renderPosShopStatus(){
   var data=_posShopData;
   var today=_posSgtDate();
   var inClosed = !!(data && data.closeFrom && data.closeTo && today>=data.closeFrom && today<=data.closeTo);
-  // Receiving-hours gate (mirrors the app) — purely to reflect status; the app enforces it.
-  var hoursOn = !!(data && data.hoursOn && data.openTime && data.closeTime);
-  var withinHours = true;
-  if(hoursOn){
-    var hd=new Date(Date.now()+8*3600*1000), hdow=hd.getUTCDay(),
-        hnow=String(hd.getUTCHours()).padStart(2,'0')+':'+String(hd.getUTCMinutes()).padStart(2,'0');
-    var hopenDays=(data.openDays&&data.openDays.length)?data.openDays:[1,2,3,4,5,6];
-    withinHours=(hopenDays.indexOf(hdow)>=0)&&hnow>=data.openTime&&hnow<=data.closeTime;
-  }
-  var effectiveOpen = _posOrdersOpen && !inClosed && withinHours;
+  var pauseUntil = (data && data.pauseUntil) ? Date.parse(data.pauseUntil) : 0;
+  var snoozed = !!(pauseUntil && Date.now() < pauseUntil);
+  var effectiveOpen = _posOrdersOpen && !inClosed && !snoozed;
   var dot=document.getElementById('order-pause-dot'),
       lbl=document.getElementById('order-pause-label'),
       btn=document.getElementById('order-pause-btn');
-  if(dot) dot.style.background = effectiveOpen ? '#2ecc71' : '#e74c3c';
+  if(dot) dot.style.background = effectiveOpen ? '#2ecc71' : (snoozed ? '#e6a23c' : '#e74c3c');
   if(lbl) lbl.textContent = effectiveOpen ? 'App ordering is OPEN'
-                          : !_posOrdersOpen ? 'App ordering is PAUSED'
+                          : !_posOrdersOpen ? 'App ordering is CLOSED'
                           : inClosed ? ('App ordering is CLOSED (scheduled '+_fmtDMY(data.closeFrom)+'–'+_fmtDMY(data.closeTo)+')')
-                          : 'App ordering is CLOSED (outside receiving hours)';
-  if(btn){ btn.textContent = _posOrdersOpen ? 'Pause app orders' : 'Resume app orders';
+                          : ('App ordering is PAUSED (until '+_fmt12p(_posHM(pauseUntil))+')');
+  if(btn){ btn.textContent = _posOrdersOpen ? 'Close app orders' : 'Reopen app orders';
            btn.style.background = _posOrdersOpen ? '#dd8581' : '#2ecc71'; }
-  // Seed the receiving-hours controls from the shared config (unless the user is mid-edit).
-  if(!_hoursDirty){
-    var ho=document.getElementById('hours-on'), hop=document.getElementById('hours-open'), hcl=document.getElementById('hours-close');
-    if(ho)  ho.checked = !!(data && data.hoursOn);
-    if(hop) hop.value  = (data && data.openTime)  || '14:00';
-    if(hcl) hcl.value  = (data && data.closeTime) || '20:00';
-    _hoursDays = (data && data.openDays && data.openDays.length) ? data.openDays.slice() : [1,2,3,4,5,6];
-    renderHoursDays();
+  // Temporary snooze state
+  var sc=document.getElementById('snooze-current'), srb=document.getElementById('snooze-resume-btn');
+  if(snoozed){
+    if(sc){ sc.textContent='Paused until '+_fmt12p(_posHM(pauseUntil))+' — auto-resumes.'; sc.style.color='#e6a23c'; }
+    if(srb) srb.style.display='inline-block';
+  } else {
+    if(sc){ sc.textContent='Not paused.'; sc.style.color='#aaa'; }
+    if(srb) srb.style.display='none';
   }
-  var hc=document.getElementById('hours-current');
-  if(hc){
-    if(hoursOn){
-      hc.textContent = 'App orders: '+_fmt12p(data.openTime)+'–'+_fmt12p(data.closeTime)+' last order · '+_daysLabelP(data.openDays||[1,2,3,4,5,6])+(withinHours?'':' · now outside hours');
-      hc.style.color = withinHours ? '#888' : '#e67e22';
-    } else { hc.textContent='Not enforced — app takes orders anytime (unless paused or closed).'; hc.style.color='#aaa'; }
-  }
+  // Re-render when the snooze elapses (the snapshot won't fire on its own).
+  if(_posResumeTimer){ clearTimeout(_posResumeTimer); _posResumeTimer=null; }
+  if(snoozed){ _posResumeTimer=setTimeout(renderPosShopStatus, Math.max(1000, pauseUntil-Date.now()+500)); }
   var cf=document.getElementById('close-from'), ct=document.getElementById('close-to'), cm=document.getElementById('close-msg'), cc=document.getElementById('close-current');
   if(cf && document.activeElement!==cf) cf.value = (data && data.closeFrom) || '';
   if(ct && document.activeElement!==ct) ct.value = (data && data.closeTo) || '';
@@ -2475,44 +2461,27 @@ function clearClosure(){
     .then(function(){ showToast('Scheduled closure cleared'); })
     .catch(function(){ showToast('Could not clear — check connection / permissions'); });
 }
-// ── App order receiving hours (shared config/shop, enforced by the customer app) ──
-var _hoursDays = [1,2,3,4,5,6];   // local edit state (0=Sun … 6=Sat)
-var _hoursDirty = false;          // true while the operator is editing, so snapshots don't clobber
-var _DOW_CHIPS = [['Mon',1],['Tue',2],['Wed',3],['Thu',4],['Fri',5],['Sat',6],['Sun',0]];
-function renderHoursDays(){
-  var wrap=document.getElementById('hours-days'); if(!wrap) return;
-  wrap.innerHTML = _DOW_CHIPS.map(function(p){
-    var on=_hoursDays.indexOf(p[1])>=0;
-    return '<button type="button" onclick="toggleHoursDay('+p[1]+')" style="padding:4px 10px;border-radius:14px;cursor:pointer;font-size:11px;font-weight:700;font-family:var(--font);border:1.5px solid '+(on?'#7aa874':'#e0e0e0')+';background:'+(on?'#7aa874':'#fff')+';color:'+(on?'#fff':'#999')+'">'+p[0]+'</button>';
-  }).join('');
-}
-function toggleHoursDay(d){
-  _hoursDirty=true;
-  var i=_hoursDays.indexOf(d);
-  if(i>=0) _hoursDays.splice(i,1); else _hoursDays.push(d);
-  renderHoursDays();
-}
-function saveHours(){
+// ── Temporary snooze: pause app orders for a set duration; auto-resumes (shared config/shop). ──
+function pauseOrders(mins){
   if(!window.fdb){ showToast('Not connected'); return; }
-  var on=!!(document.getElementById('hours-on')||{}).checked;
-  var open=(document.getElementById('hours-open')||{}).value||'';
-  var close=(document.getElementById('hours-close')||{}).value||'';
-  if(on){
-    if(!open||!close){ showToast('Set both open and last-order times'); return; }
-    if(close<open){ showToast('Last-order time must be after the open time'); return; }
-    if(!_hoursDays.length){ showToast('Pick at least one open day'); return; }
-  }
-  var days=_hoursDays.slice().sort(function(a,b){return a-b;});
-  fdb.collection('config').doc('shop').set({ hoursOn:on, openTime:open, closeTime:close, openDays:days, updatedAt:new Date().toISOString() }, {merge:true})
-    .then(function(){ _hoursDirty=false; showToast(on?'Receiving hours saved':'Receiving hours turned off'); })
-    .catch(function(){ showToast('Could not save — check connection / permissions'); });
+  var until=new Date(Date.now()+mins*60000).toISOString();
+  var lbl = mins<60 ? (mins+' min') : ((mins/60)+' hr'+(mins>60?'s':''));
+  fdb.collection('config').doc('shop').set({ pauseUntil:until, updatedAt:new Date().toISOString() }, {merge:true})
+    .then(function(){ showToast('App orders paused for '+lbl); })
+    .catch(function(){ showToast('Could not pause — check connection / permissions'); });
+}
+function resumeSnooze(){
+  if(!window.fdb){ showToast('Not connected'); return; }
+  fdb.collection('config').doc('shop').set({ pauseUntil:'', updatedAt:new Date().toISOString() }, {merge:true})
+    .then(function(){ showToast('App orders resumed'); })
+    .catch(function(){ showToast('Could not resume — check connection / permissions'); });
 }
 async function toggleAppOrders(){
   if(!window.fdb){ showToast('Not connected'); return; }
   var next = !_posOrdersOpen;
-  if(!next && !(await uiConfirm('Pause app ordering? Customers won’t be able to place new orders until you resume.'))) return;
+  if(!next && !(await uiConfirm('Close app ordering? Customers won’t be able to place new orders until you reopen.'))) return;
   fdb.collection('config').doc('shop').set({ ordersOpen: next, updatedAt: new Date().toISOString() }, {merge:true})
-    .then(function(){ showToast(next ? 'App ordering resumed' : 'App ordering paused'); })
+    .then(function(){ showToast(next ? 'App ordering reopened' : 'App ordering closed'); })
     .catch(function(){ showToast('Could not update — check connection / permissions'); });
   // The onSnapshot listener above refreshes the bar once the write lands.
 }

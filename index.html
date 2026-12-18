@@ -7739,6 +7739,7 @@ async function loadRewards(){
     const res = await apiGet({action:'getStampCard', phone:np(currentUser.phone)});
     document.getElementById('rewards-loader').style.display='none';
     if(res.member){ stampMember=res.member; renderStampCard(res.member); document.getElementById('rewards-signup').style.display='none'; document.getElementById('rewards-card').style.display='block'; }
+    else if(res.error==='unauthorized'){ currentUser=null; authToken=''; try{sessionStorage.removeItem('fruicey_user');sessionStorage.removeItem('fruicey_token');}catch(e){} showToast('Your session expired — please log in again.'); openLogin(); }
     else { document.getElementById('rewards-signup').style.display='block'; document.getElementById('rewards-card').style.display='none'; }
   }catch(e){
     document.getElementById('rewards-loader').style.display='none';

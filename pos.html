@@ -241,6 +241,43 @@ body{font-family:var(--font);background:#f0f2f5;color:#111;height:100dvh;display
     <div id="login-err" style="display:none;color:#e74c3c;font-size:12px;margin-bottom:10px;font-weight:500"></div>
     <button onclick="doLogin()" style="width:100%;padding:13px;background:#8fcea1;color:#fff;border:none;border-radius:25px;font-size:16px;font-weight:700;cursor:pointer;font-family:var(--font)">Log In</button>
     <button id="bio-login-btn" onclick="bioLogin()" style="display:none;width:100%;margin-top:10px;padding:12px;background:#fff;color:#4a9d78;border:1.5px solid #8fcea1;border-radius:25px;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font)"><i class="ti ti-fingerprint"></i> Log in with fingerprint</button>
+    <div style="text-align:center;margin-top:14px">
+      <a onclick="openForgotPw()" style="font-size:12px;color:#4a9d78;cursor:pointer;text-decoration:underline;font-family:var(--font)">Forgot password?</a>
+    </div>
+  </div>
+</div>
+
+<!-- FORGOT PASSWORD -->
+<div class="modal-bg" id="forgot-pw-modal" style="z-index:600">
+  <div class="modal-box" style="max-width:340px">
+    <div class="modal-hdr">
+      <span class="modal-hdr-title">Reset password</span>
+      <button class="modal-close" onclick="closeForgotPw()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="text-align:center;margin-bottom:14px">
+        <div style="width:48px;height:48px;border-radius:50%;background:#f0faf4;display:flex;align-items:center;justify-content:center;margin:0 auto 10px">
+          <i class="ti ti-mail" style="font-size:22px;color:#8fcea1"></i>
+        </div>
+        <div id="forgot-desc" style="font-size:13px;color:#888">We'll email a one-time reset code to the owner's email.</div>
+      </div>
+      <div id="forgot-step1">
+        <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:4px">Username</label>
+        <input type="text" id="forgot-username" value="admin" autocomplete="off"
+          style="width:100%;padding:11px 12px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:15px;outline:none;font-family:var(--font);margin-bottom:10px">
+        <button id="forgot-send-btn" onclick="sendResetCode()" style="width:100%;padding:12px;background:#8fcea1;color:#fff;border:none;border-radius:25px;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font)">Send reset code</button>
+      </div>
+      <div id="forgot-step2" style="display:none">
+        <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:4px">Reset code (from email)</label>
+        <input type="text" id="forgot-code" inputmode="numeric" autocomplete="off" placeholder="6-digit code"
+          style="width:100%;padding:11px 12px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:15px;outline:none;font-family:var(--font);margin-bottom:10px">
+        <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:4px">New password</label>
+        <input type="password" id="forgot-newpw" placeholder="At least 6 characters"
+          style="width:100%;padding:11px 12px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:15px;outline:none;font-family:var(--font);margin-bottom:10px">
+        <button id="forgot-reset-btn" onclick="submitReset()" style="width:100%;padding:12px;background:#8fcea1;color:#fff;border:none;border-radius:25px;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font)">Reset password</button>
+      </div>
+      <div id="forgot-err" style="display:none;color:#e74c3c;font-size:12px;margin-top:10px;font-weight:500;text-align:center"></div>
+    </div>
   </div>
 </div>
 
@@ -978,6 +1015,58 @@ async function maybeOfferBioEnroll(){
 }
 
 // ── Change staff password (from the POS top bar) ─────────────────────────────
+// ── FORGOT PASSWORD (staff) — emails a one-time code to the owner ──
+function openForgotPw(){
+  document.getElementById('forgot-step1').style.display='block';
+  document.getElementById('forgot-step2').style.display='none';
+  document.getElementById('forgot-err').style.display='none';
+  document.getElementById('forgot-desc').textContent = "We'll email a one-time reset code to the owner's email.";
+  var u=(document.getElementById('login-username').value||'').trim();
+  document.getElementById('forgot-username').value = u || 'admin';
+  document.getElementById('forgot-code').value='';
+  document.getElementById('forgot-newpw').value='';
+  var sb=document.getElementById('forgot-send-btn'); sb.disabled=false; sb.textContent='Send reset code';
+  document.getElementById('forgot-pw-modal').classList.add('open');
+}
+function closeForgotPw(){ document.getElementById('forgot-pw-modal').classList.remove('open'); }
+function _forgotErr(m){ var e=document.getElementById('forgot-err'); e.textContent=m; e.style.display='block'; }
+async function sendResetCode(){
+  var u=(document.getElementById('forgot-username').value||'').trim();
+  if(!u){ _forgotErr('Enter your username'); return; }
+  document.getElementById('forgot-err').style.display='none';
+  var btn=document.getElementById('forgot-send-btn'); btn.disabled=true; btn.textContent='Sending…';
+  try{ await apiPost({action:'requestStaffPasswordReset', username:u}); }catch(e){}
+  btn.disabled=false; btn.textContent='Send reset code';
+  // Always advance — the backend gives a generic response and never reveals whether the account exists.
+  document.getElementById('forgot-step1').style.display='none';
+  document.getElementById('forgot-step2').style.display='block';
+  document.getElementById('forgot-desc').textContent = 'If that account exists, a reset code was emailed to the owner. Enter it below with your new password.';
+}
+async function submitReset(){
+  var u=(document.getElementById('forgot-username').value||'').trim();
+  var code=(document.getElementById('forgot-code').value||'').trim();
+  var pw=document.getElementById('forgot-newpw').value;
+  if(!code){ _forgotErr('Enter the reset code'); return; }
+  if(pw.length<6){ _forgotErr('New password must be at least 6 characters'); return; }
+  document.getElementById('forgot-err').style.display='none';
+  var btn=document.getElementById('forgot-reset-btn'); btn.disabled=true; btn.textContent='Resetting…';
+  var res={};
+  try{ res=await apiPost({action:'resetStaffPassword', username:u, code:code, password:pw}); }catch(e){ res={error:'network'}; }
+  btn.disabled=false; btn.textContent='Reset password';
+  if(res && res.success){
+    closeForgotPw();
+    showToast('Password reset — please log in');
+    document.getElementById('login-username').value=u;
+    document.getElementById('login-password').value='';
+    document.getElementById('login-password').focus();
+  } else {
+    _forgotErr(
+      (res && res.error==='too_many') ? 'Too many attempts — try again later' :
+      (res && res.error==='bad_code') ? 'Invalid or expired code' :
+      (res && res.error==='invalid')  ? 'Check the code and new password (min 6 characters)' :
+      'Could not reset — check the code and try again');
+  }
+}
 function openChangePw(){
   document.getElementById('chpw-cur').value='';
   document.getElementById('chpw-new').value='';

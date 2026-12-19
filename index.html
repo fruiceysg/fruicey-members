@@ -1032,6 +1032,19 @@ button.cal-day:active{transform:scale(.94)}
 .order-total{font-size:15px;font-weight:700;color:var(--green)}
 .order-collect{font-size:11px;color:var(--text3)}
 
+/* ORDER STATUS TRACKER (Order Confirmed -> Preparing -> Ready -> Completed) */
+.otrack{position:relative;display:flex;align-items:flex-start;justify-content:space-between;margin:4px 2px 2px}
+.otrack-line{position:absolute;top:10px;left:12.5%;right:12.5%;height:2px;background:#dde5e1;z-index:0}
+.otrack-line-fill{position:absolute;top:10px;left:12.5%;height:2px;background:var(--green);z-index:0;transition:width .35s ease}
+.otrack-step{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;z-index:1}
+.otrack-dot{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #dde5e1;box-sizing:border-box;transition:all .25s}
+.otrack-step.done .otrack-dot{background:var(--green);border-color:var(--green)}
+.otrack-step.current .otrack-dot{background:var(--green);border-color:var(--green);box-shadow:0 0 0 4px rgba(28,77,58,.14)}
+.otrack-label{font-size:10.5px;line-height:1.25;margin-top:7px;color:var(--text3);max-width:74px}
+.otrack-step.done .otrack-label{color:var(--green-dark)}
+.otrack-step.current .otrack-label{color:var(--green-dark);font-weight:700}
+.otrack-cancel{margin:6px 2px 2px;padding:9px 12px;border-radius:10px;background:#ffebee;color:#c62828;font-size:12.5px;font-weight:700;text-align:center}
+
 /* REWARDS (embedded stamp card) */
 .stamp-card-mini{background:rgba(255,255,255,.92);border-radius:var(--r);padding:16px;margin:10px 16px;box-shadow:0 1px 6px rgba(0,0,0,.06);position:relative}
 .stamp-grid-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
@@ -3839,7 +3852,11 @@ function openOrderReceipt(data){
     +((!isPos && parseFloat(data.platformFee)>0)?'<div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px"><span>Platform fee</span><span>$'+parseFloat(data.platformFee).toFixed(2)+'</span></div>':'')
     +'<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-bottom:6px"><span>Total</span><span style="color:var(--green)">$'+total.toFixed(2)+'</span></div>'
     +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#555"><span>Payment</span><span style="font-weight:600">'+(data.payment||'')+'</span></div>'
-    +(!isPos&&data.status?'<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:4px"><span>Status</span><span class="status-badge status-'+(data.status||'')+'">'+(data.status||'')+'</span></div>':'')
+    +(!isPos&&data.status
+      ? (data.status==='Completed'
+          ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-top:8px"><span>Status</span><span class="status-badge status-Completed">Completed</span></div>'
+          : '<div style="margin-top:10px">'+orderTrackerHtml(data.status)+'</div>')
+      : '')
     +'</div>'
     +'<div style="text-align:center;margin-top:14px;font-size:10px;color:#888;line-height:1.8;border-top:1px dashed #ddd;padding-top:10px">'
     +'Thank You For Visiting Fruicey!<br><b style="color:#555">www.fruicey.sg</b>'
@@ -7614,6 +7631,24 @@ function closeOrderPlaced(){
 }
 
 // ── ORDERS ────────────────────────────────────────────────────
+// Order status flow + customer-facing labels. Internal/stored status stays 'Pending' (the backend
+// is unchanged); only the displayed wording and the tracker use these.
+var ORDER_FLOW_APP = ['Pending','Preparing','Ready','Completed'];
+var STATUS_LABELS = {Pending:'Order Confirmed',Preparing:'Preparing',Ready:'Ready',Completed:'Completed',Cancelled:'Cancelled'};
+function statusLabel(s){ return STATUS_LABELS[s] || s || ''; }
+// Build the 4-step progress tracker. Cancelled orders show a red banner instead of the stepper.
+function orderTrackerHtml(status){
+  status = String(status||'Pending');
+  if(status === 'Cancelled') return '<div class="otrack-cancel">Order cancelled</div>';
+  var idx = ORDER_FLOW_APP.indexOf(status); if(idx < 0) idx = 0;
+  var fill = (idx/(ORDER_FLOW_APP.length-1)*75).toFixed(2);   // line spans dot-centre to dot-centre (12.5%..87.5%)
+  var steps = ORDER_FLOW_APP.map(function(s,i){
+    var cls = i < idx ? 'done' : (i === idx ? 'current' : '');
+    return '<div class="otrack-step '+cls+'"><div class="otrack-dot"></div><div class="otrack-label">'+statusLabel(s)+'</div></div>';
+  }).join('');
+  return '<div class="otrack"><div class="otrack-line"></div><div class="otrack-line-fill" style="width:'+fill+'%"></div>'+steps+'</div>';
+}
+
 async function loadOrders(){
   const el = document.getElementById('orders-list');
   showTabLoader('orders-list');
@@ -7638,7 +7673,8 @@ async function loadOrders(){
       html += '<div style="font-size:12px;font-weight:700;color:#888;padding:12px 16px 4px;text-transform:uppercase;letter-spacing:.5px">App Orders</div>';
       html += orders.map(o => {
         return '<div class="order-card" data-order="'+encodeURIComponent(JSON.stringify({...o,type:'app'}))+'" onclick="openOrderReceipt(JSON.parse(decodeURIComponent(this.dataset.order)))" style="cursor:pointer">'
-          +'<div class="order-header"><div><div class="order-id">'+o.id+'</div><div class="order-time">'+formatDT(o.createdAt)+'</div></div><span class="status-badge status-'+o.status+'">'+o.status+'</span></div>'
+          +'<div class="order-header"><div><div class="order-id">'+o.id+'</div><div class="order-time">'+formatDT(o.createdAt)+'</div></div><span class="status-badge status-'+o.status+'">'+statusLabel(o.status)+'</span></div>'
+          +(['Pending','Preparing','Ready'].indexOf(o.status)>=0 ? '<div style="padding:12px 14px 2px">'+orderTrackerHtml(o.status)+'</div>' : '')
           +'<div class="order-footer"><span class="order-collect">Tap to view receipt</span></div>'
           +'</div>';
       }).join('');
@@ -7813,12 +7849,17 @@ async function notifPoll(){
     ((or&&or.orders)||[]).forEach(function(o){
       const prev=_notifOrders[o.id];
       if(_notifSeeded && prev!==undefined && prev!==o.status){
-        showRewardPopup('Order Update', 'Your order <b>'+o.id+'</b> is now <b>'+o.status+'</b>.');
+        showRewardPopup('Order Update', 'Your order <b>'+o.id+'</b> is now <b>'+statusLabel(o.status)+'</b>.');
         if(String(o.status||'').toLowerCase()==='ready') playReadyChime();
         _statusChanged = true;
       }
       _notifOrders[o.id]=o.status;
     });
+    // Real-time: watch each still-active order in Firestore so status changes reflect within
+    // seconds (not just on the 60s poll). The listener only triggers a re-poll — notifPoll stays
+    // the single source of truth. Falls back silently to the 60s poll if Firestore reads aren't
+    // permitted. Terminal orders (Completed/Cancelled) are never subscribed.
+    watchOrdersRealtime(((or&&or.orders)||[]).filter(function(o){ return ['Pending','Preparing','Ready'].indexOf(o.status) >= 0; }).map(function(o){ return o.id; }));
     // Redraw the orders screen live if it's open, so the status badge updates without a reload.
     var _ordScr = document.getElementById('scr-orders');
     if(_statusChanged && _ordScr && _ordScr.classList.contains('active') && typeof loadOrders==='function') loadOrders();
@@ -7837,8 +7878,30 @@ async function notifPoll(){
   }catch(e){}
   _notifSeeded = true;
 }
+// ── Real-time order status (Firebase) ──
+// For each active order we open a Firestore onSnapshot listener on its mirrored doc. The POS writes
+// the status there on every change; when it fires we just re-run notifPoll (debounced), which reads
+// the authoritative status from Apps Script, dedups, chimes, and re-renders. If the Firestore read
+// is blocked (e.g. security rule not in place), onSnapshot's error handler runs and we silently rely
+// on the 60s poll — the feature degrades, it never breaks.
+var _orderRtListeners = {}, _rtPollT = null;
+function _rtTriggerPoll(){ clearTimeout(_rtPollT); _rtPollT = setTimeout(function(){ if(document.visibilityState==='visible') notifPoll(); }, 400); }
+function watchOrdersRealtime(ids){
+  if(!window.fdb || !ids || !ids.length) return;
+  ids.forEach(function(id){
+    id = String(id||''); if(!id || _orderRtListeners[id]) return;
+    try{
+      _orderRtListeners[id] = fdb.collection('orders').doc(id).onSnapshot(
+        function(){ _rtTriggerPoll(); },
+        function(){ try{ if(_orderRtListeners[id]){ _orderRtListeners[id](); delete _orderRtListeners[id]; } }catch(e){} }
+      );
+    }catch(e){}
+  });
+}
+function unwatchOrdersRealtime(){ Object.keys(_orderRtListeners).forEach(function(id){ try{ _orderRtListeners[id](); }catch(e){} }); _orderRtListeners = {}; }
+
 function startNotif(){ if(_notifTimer||!currentUser) return; notifPoll(); _notifTimer=setInterval(function(){ if(document.visibilityState==='visible') notifPoll(); }, 60000); }
-function stopNotif(){ if(_notifTimer){ clearInterval(_notifTimer); _notifTimer=null; } _notifSeeded=false; _notifOrders={}; _notifDeposits={}; }
+function stopNotif(){ if(_notifTimer){ clearInterval(_notifTimer); _notifTimer=null; } _notifSeeded=false; _notifOrders={}; _notifDeposits={}; unwatchOrdersRealtime(); }
 
 function renderStampCard(m){
   const stamps = parseInt(m.stamps)||0;

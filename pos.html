@@ -2410,6 +2410,10 @@ const STATUS_COLORS = {Pending:'#f0c040',Preparing:'#1565c0',Ready:'#5aab74',Com
 // Forward progression staff can move an order through. The current status shows as a badge;
 // the buttons offer only the next step(s) forward, plus Cancelled.
 const ORDER_FLOW = ['Pending','Preparing','Ready','Completed'];
+// Customer-facing labels. The stored/internal status stays 'Pending' (no data migration, and the
+// backend's Completed/Cancelled logic is untouched); only the displayed text changes.
+const STATUS_LABELS = {Pending:'Order Confirmed',Preparing:'Preparing',Ready:'Ready',Completed:'Completed',Cancelled:'Cancelled'};
+const statusLabel = s => STATUS_LABELS[s] || s || '';
 
 async function loadAppOrders(){
   const el = document.getElementById('app-orders-list');
@@ -2692,12 +2696,12 @@ function renderAppOrders(orders){
     const nextSteps = (flowIdx !== -1 && flowIdx < ORDER_FLOW.length-1) ? [ORDER_FLOW[flowIdx+1]] : [];
     if(status !== 'Completed' && status !== 'Cancelled') nextSteps.push('Cancelled');
     const buttons = nextSteps.map(function(s){
-      return '<button class="app-order-status-btn" data-oid="'+o.id+'" data-status="'+s+'" onclick="event.stopPropagation(); updateAppOrderStatus(\''+o.id+'\',\''+s+'\')" style="padding:5px 10px;border:1px solid '+STATUS_COLORS[s]+';border-radius:6px;background:#fff;color:'+STATUS_COLORS[s]+';cursor:pointer;font-size:11px;font-weight:600;font-family:var(--font)">'+s+'</button>';
+      return '<button class="app-order-status-btn" data-oid="'+o.id+'" data-status="'+s+'" onclick="event.stopPropagation(); updateAppOrderStatus(\''+o.id+'\',\''+s+'\')" style="padding:5px 10px;border:1px solid '+STATUS_COLORS[s]+';border-radius:6px;background:#fff;color:'+STATUS_COLORS[s]+';cursor:pointer;font-size:11px;font-weight:600;font-family:var(--font)">'+statusLabel(s)+'</button>';
     }).join('');
     return '<div onclick="viewAppOrderReceipt(\''+o.id+'\')" style="padding:10px;border:1px solid #eee;border-radius:8px;margin-bottom:8px;background:#fafafa;cursor:pointer">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
       +'<span style="font-family:monospace;font-size:12px;font-weight:700;color:#333">'+o.id+'</span>'
-      +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:'+statusColor+'22;color:'+statusColor+'">'+status+'</span>'
+      +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:'+statusColor+'22;color:'+statusColor+'">'+statusLabel(status)+'</span>'
       +'</div>'
       +'<div style="font-size:12px;color:#555;margin-bottom:2px"><b>'+(o.name||'')+'</b> · '+(o.phone||'')+'</div>'
       +'<div style="font-size:11px;color:#888">'+(o.createdAt?formatDateTime(o.createdAt):'')+' · '+(isDel?'Delivery':'Self pick-up')+' · '+(isDel?'Preferred: ':'Collect: ')+stripTZ(o.collectTime||'')+'</div>'

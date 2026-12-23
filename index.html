@@ -3600,19 +3600,29 @@ Whether you&rsquo;re sipping a clarity blend, exploring our vibrant retail space
       <div class="modal-title">Create account</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="field"><label for="r-first">First name</label><input type="text" id="r-first" placeholder=""></div>
-        <div class="field"><label for="r-last">Last name</label><input type="text" id="r-last" placeholder=""></div>
+        <div class="field"><label for="r-last">Last name (Can be an alphabet)</label><input type="text" id="r-last" placeholder=""></div>
       </div>
       <div class="field"><label for="r-phone">Phone number</label><input type="tel" id="r-phone" placeholder=""><div class="field-hint">No country code needed</div></div>
       <div class="field">
-        <label for="r-bday-day">Date of birth</label>
-        <div style="display:flex;gap:8px;align-items:center">
-          <input type="number" id="r-bday-day" aria-label="Day of birth" inputmode="numeric" min="1" max="31" placeholder="DD" style="width:70px;text-align:center" maxlength="2">
-          <span style="font-size:20px;color:var(--text3);font-weight:700">/</span>
-          <input type="number" id="r-bday-month" aria-label="Month of birth" inputmode="numeric" min="1" max="12" placeholder="MM" style="width:70px;text-align:center" maxlength="2">
-        </div>
-        <div class="field-hint">Day and month only</div>
+        <label for="r-bday-month">Birth month</label>
+        <select id="r-bday-month" aria-label="Birth month">
+          <option value="">Select month</option>
+          <option value="1">January</option>
+          <option value="2">February</option>
+          <option value="3">March</option>
+          <option value="4">April</option>
+          <option value="5">May</option>
+          <option value="6">June</option>
+          <option value="7">July</option>
+          <option value="8">August</option>
+          <option value="9">September</option>
+          <option value="10">October</option>
+          <option value="11">November</option>
+          <option value="12">December</option>
+        </select>
+        <div class="field-hint">For birthday rewards</div>
       </div>
-      <div class="field"><label for="r-email">Email</label><input type="email" id="r-email" placeholder=""></div>
+      <div class="field"><label for="r-email">Email (For password reset)</label><input type="email" id="r-email" placeholder=""></div>
       <div class="field"><label for="r-pass">Password</label><input type="password" id="r-pass" placeholder="Min. 6 characters"></div>
       <div class="field"><label for="r-pass2">Confirm password</label><input type="password" id="r-pass2" placeholder="Repeat password"></div>
       <div class="err" id="r-err"></div>
@@ -4726,17 +4736,16 @@ document.addEventListener('DOMContentLoaded', function(){
     const email = document.getElementById('r-email').value.trim().toLowerCase();
     const pass  = document.getElementById('r-pass').value.trim();
     const pass2 = document.getElementById('r-pass2').value.trim();
-    const bdayDay   = parseInt(document.getElementById('r-bday-day').value)||0;
     const bdayMonth = parseInt(document.getElementById('r-bday-month').value)||0;
     const err   = document.getElementById('r-err');
     err.style.display='none';
     if(!first||!last||!phone||!email||!pass){ err.textContent='All fields are required.'; err.style.display='block'; return; }
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent='Please enter a valid email address.'; err.style.display='block'; return; }
-    if(!bdayDay||!bdayMonth){ err.textContent='Please enter your date of birth (DD and MM).'; err.style.display='block'; return; }
-    if(bdayDay<1||bdayDay>31||bdayMonth<1||bdayMonth>12){ err.textContent='Please enter a valid date of birth.'; err.style.display='block'; return; }
+    if(!bdayMonth){ err.textContent='Please select your birth month.'; err.style.display='block'; return; }
+    if(bdayMonth<1||bdayMonth>12){ err.textContent='Please select a valid birth month.'; err.style.display='block'; return; }
     if(pass !== pass2){ err.textContent='Passwords do not match.'; err.style.display='block'; return; }
     if(pass.length < 6){ err.textContent='Password must be at least 6 characters.'; err.style.display='block'; return; }
-    const bday = String(bdayDay).padStart(2,'0')+'/'+String(bdayMonth).padStart(2,'0');
+    const bday = '00/'+String(bdayMonth).padStart(2,'0');   // day 00 = month only; backend reads the month (2nd group)
     this.textContent='Creating...'; this.disabled=true;
     try{
       const res = await apiPost({action:'registerApp', first, last, phone, email, password:pass, bday});
@@ -7636,6 +7645,13 @@ function closeOrderPlaced(){
 var ORDER_FLOW_APP = ['Pending','Preparing','Ready','Completed'];
 var STATUS_LABELS = {Pending:'Order Confirmed',Preparing:'Preparing',Ready:'Ready',Completed:'Completed',Cancelled:'Cancelled'};
 function statusLabel(s){ return STATUS_LABELS[s] || s || ''; }
+// Birth month display. Stored bday is "DD/MM" (day is "00" for month-only signups); show the month name.
+var MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function fmtBirthMonth(bday){
+  var m = String(bday||'').match(/^(\d{1,2})[\/\-](\d{1,2})$/);
+  if(m){ var mo = parseInt(m[2],10); if(mo>=1&&mo<=12) return MONTH_NAMES[mo-1]; }
+  return String(bday||'');
+}
 // Build the 4-step progress tracker. Cancelled orders show a red banner instead of the stepper.
 function orderTrackerHtml(status){
   status = String(status||'Pending');
@@ -8567,7 +8583,7 @@ async function loadAccount(){
   const bdayRow = document.getElementById('acc-bday-row');
   const bdayEl = document.getElementById('acc-bday');
   if(bdayRow && bdayEl){
-    if(currentUser.bday){ bdayEl.textContent = 'Birthday: '+currentUser.bday; bdayRow.style.display=''; }
+    if(currentUser.bday){ bdayEl.textContent = 'Birth month: '+fmtBirthMonth(currentUser.bday); bdayRow.style.display=''; }
     else { bdayRow.style.display='none'; }
   }
   loadUserCredit();
